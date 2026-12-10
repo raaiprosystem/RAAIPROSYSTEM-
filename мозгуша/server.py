@@ -15,6 +15,8 @@ from pathlib import Path
 from threading import BoundedSemaphore
 from urllib.parse import parse_qs, urlsplit
 
+from pylint.lint import PyLinter
+
 # Original beginner-facing messages from Thonny at 840befa.
 from thonny_messages import checks_by_id
 
@@ -23,10 +25,16 @@ MAX_BODY = 128 * 1024
 MAX_RUNS = 2
 HISTORY_LIMIT = 40
 WORKERS = BoundedSemaphore(MAX_RUNS)
-CHECKS = sorted({
+THONNY_CHECKS = {
     entry["msg_sym"] for entry in checks_by_id.values()
     if entry["usage"] == "warning"
-} - {"bad-python3-import"} | {"syntax-error"})
+} - {"bad-python3-import"} | {"syntax-error"}
+
+
+def supported_checks():
+    linter = PyLinter()
+    linter.load_default_plugins()
+    return sorted(THONNY_CHECKS & {item.symbol for item in linter.msgs_store.messages})
 
 
 def token_digest(token):
@@ -46,7 +54,7 @@ def init_database(path):
         db.execute("CREATE INDEX IF NOT EXISTS history_user ON history (user_id, id)")
 
 
-def analyze(source):
+def analyze(source, checks):
     with tempfile.TemporaryDirectory(prefix="mozgusha-") as workdir:
         config = Path(workdir) / "pylintrc"
         config.touch()
@@ -54,7 +62,7 @@ def analyze(source):
             [
                 sys.executable, "-I", "-m", "pylint", "--rcfile=" + str(config),
                 "--persistent=n", "--jobs=1", "--score=n", "--reports=n",
-                "--disable=all", "--enable=" + ",".join(CHECKS),
+                "--disable=all", "--enable=" + ",".join(checks),
                 "--output-format=json", "--from-stdin", "lesson.py",
             ],
             input=source, cwd=workdir, env={"PATH": os.defpath, "HOME": workdir},
@@ -112,6 +120,8 @@ class Handler(BaseHTTPRequestHandler):
 
     def do_GET(self):
         request = urlsplit(self.path)
+        if request.path == "/health":
+            return self.reply(200, {"status": "ok"})
         if request.path != "/history":
             return self.reply(404)
         try:
@@ -155,7 +165,7 @@ class Handler(BaseHTTPRequestHandler):
             if not WORKERS.acquire(blocking=False):
                 return self.reply(429)
             try:
-                diagnostics = analyze(source)
+                diagnostics = analyze(source, self.server.checks)
             except subprocess.TimeoutExpired:
                 return self.reply(504)
             except (ValueError, RuntimeError, OSError):
@@ -196,6 +206,7 @@ def main():
         return
     with ThreadingHTTPServer(("127.0.0.1", args.port), Handler) as server:
         server.database = args.database
+        server.checks = supported_checks()
         server.serve_forever()
 
 
