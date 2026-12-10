@@ -1,7 +1,8 @@
 const префикс = 'raaiprosystem-';
-const версия = префикс + 'v3';
+const версия = префикс + 'v7';
 const файлы = [
   './index.html',
+  './стекло.css',
   './оформление.css',
   './разделы.js',
   './хранение.js',
@@ -14,6 +15,7 @@ const оболочка = new URL('./index.html', self.location).href;
 const ресурсы = new Set(файлы.map(файл => new URL(файл, self.location).href));
 
 self.addEventListener('install', событие => {
+  self.skipWaiting();
   событие.waitUntil(caches.open(версия).then(кэш => кэш.addAll(файлы)));
 });
 

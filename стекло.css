@@ -1,0 +1,89 @@
+/* Set these tokens on .rg-scene to theme the entire interface. */
+.rg-scene {
+  --rg-night: #031933;
+  --rg-deep: #06244d;
+  --rg-base: #073a73;
+  --rg-blue: #1d7ec1;
+  --rg-teal: #167073;
+  --rg-light: #79e9ff;
+  --rg-accent: #e5f958;
+  --rg-accent-soft: #86eaca;
+  --rg-text: #eefaff;
+  --rg-muted: #c5e7f7;
+  --rg-ink: #142a19;
+  position: relative;
+  isolation: isolate;
+  min-height: 100dvh;
+  margin: 0;
+  color: var(--rg-text);
+  background: var(--rg-night);
+}
+.rg-scene::before {
+  content: "";
+  position: fixed;
+  inset: 0;
+  z-index: -2;
+  pointer-events: none;
+  background:
+    radial-gradient(ellipse at 108% 25%, var(--rg-accent), transparent 31%),
+    radial-gradient(ellipse at -22% 78%, var(--rg-light), transparent 44%),
+    radial-gradient(ellipse at 58% -26%, var(--rg-blue), transparent 53%),
+    var(--rg-poster, linear-gradient(transparent, transparent)) center / cover no-repeat,
+    linear-gradient(147deg, var(--rg-deep), var(--rg-base) 45%, var(--rg-night) 88%);
+}
+.rg-scene::after {
+  content: "";
+  position: fixed;
+  z-index: -1;
+  inset: -53vh -17vw 54vh;
+  border-radius: 50%;
+  transform: rotate(-17deg);
+  pointer-events: none;
+  background: linear-gradient(160deg, transparent 56%, color-mix(in srgb, var(--rg-blue) 49%, transparent) 82%, var(--rg-light));
+  box-shadow: 0 34px 49px color-mix(in srgb, var(--rg-blue) 55%, transparent), 0 2px 6px var(--rg-light);
+}
+/* Optional customer footage sits between the scene and the surfaces. */
+.rg-video {
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  opacity: .46;
+  pointer-events: none;
+}
+.rg-glass {
+  --rg-edge: 5px;
+  --rg-shadow-y: 13px;
+  --rg-rim: color-mix(in srgb, var(--rg-light) 60%, transparent);
+  border: 1px solid var(--rg-rim);
+  border-radius: 1.25rem;
+  background:
+    linear-gradient(156deg, #edfbff4d, transparent 28%),
+    linear-gradient(124deg, color-mix(in srgb, var(--rg-blue) 65%, transparent), color-mix(in srgb, var(--rg-base) 84%, transparent) 54%, color-mix(in srgb, var(--rg-teal) 65%, transparent));
+  box-shadow:
+    inset 0 1px 2px #effdffd1,
+    inset 0 -7px 12px color-mix(in srgb, var(--rg-light) 22%, transparent),
+    0 var(--rg-edge) 0 -1px color-mix(in srgb, var(--rg-base) 90%, transparent),
+    0 calc(var(--rg-edge) + 1px) 0 -1px color-mix(in srgb, var(--rg-light) 43%, transparent),
+    0 var(--rg-shadow-y) 24px -8px color-mix(in srgb, var(--rg-night) 93%, transparent);
+  backdrop-filter: blur(13px);
+}
+.rg-raised { --rg-edge: 8px; --rg-shadow-y: 23px; }
+.rg-inset {
+  border: 1px solid color-mix(in srgb, var(--rg-light) 55%, transparent);
+  border-radius: .9rem;
+  background: color-mix(in srgb, var(--rg-night) 78%, transparent);
+  box-shadow: inset 0 3px 12px #00112f8c, 0 1px 0 color-mix(in srgb, var(--rg-light) 36%, transparent);
+}
+.rg-accent, .rg-glass:is([aria-current]:not([aria-current="false"]), [aria-pressed="true"]) {
+  color: var(--rg-ink);
+  font-weight: 750;
+  border-color: color-mix(in srgb, var(--rg-accent) 48%, white);
+  background: linear-gradient(151deg, color-mix(in srgb, var(--rg-accent) 37%, white), var(--rg-accent-soft) 39%, var(--rg-accent) 83%);
+  box-shadow: inset 0 2px 3px #ffffffce, inset 0 -4px 8px #ffffff44, 0 4px 0 color-mix(in srgb, var(--rg-teal) 72%, var(--rg-accent)), 0 8px 23px color-mix(in srgb, var(--rg-accent) 56%, transparent);
+}
+@media (prefers-reduced-motion: reduce) {
+  .rg-video { display: none; }
+}
