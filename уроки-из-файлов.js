@@ -279,6 +279,24 @@
   const codeTokens = /(?<comment>\/\/.*|#.*|\/\*.*?(?:\*\/|$))|(?<literal>"""[\s\S]*?(?:"""|$)|'''[\s\S]*?(?:'''|$)|"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'|\x60(?:\\.|[^\x60\\])*\x60)|(?<name>[\p{L}_$][\p{L}\p{M}\p{N}_$]*)|(?<other>[^\s])/gu;
 
   function colorLine(row, file, index, line) {
+    if (extension(file.name) === 'py' && window.ЦветаСтрокPython) {
+      if (file.pythonColors === undefined) file.pythonColors = window.ЦветаСтрокPython(file.lines.join('\n'));
+      if (file.pythonColors) {
+        let at = 0;
+        for (const part of file.pythonColors.get(index) || []) {
+          if (part.from >= line.length) break;
+          row.append(line.slice(at, part.from));
+          const span = document.createElement('span');
+          span.className = part.color;
+          span.textContent = line.slice(part.from, part.to);
+          row.append(span);
+          at = part.to;
+        }
+        row.append(line.slice(at));
+        return;
+      }
+    }
+
     if (extension(file.name) === 'json') {
       row.append(line);
       return;
@@ -367,7 +385,7 @@
       source.append(row);
     }
     jump.value = number(index + 1);
-    const words = new Set([...source.querySelectorAll('span[class^="цвет-кода-"]')].map(part => part.textContent).filter(text => /^[\p{ID_Start}_$][\p{ID_Continue}$]*$/u.test(text)));
+    const words = new Set([...source.querySelectorAll('span.py, span.own, span[class^="цвет-кода-"]')].map(part => part.textContent).filter(text => /^[\p{ID_Start}_$][\p{ID_Continue}$]*$/u.test(text)));
     for (const match of file.lines[index].matchAll(/[\p{ID_Start}_$][\p{ID_Continue}$]*/gu)) words.add(match[0]);
     showGlossary(words);
   }
@@ -508,7 +526,9 @@
     const original = document.getElementById('исходный').value;
     const result = window.ПереводКода(file.lines.join('\n'), original, target);
     translatedStatus.textContent = result.message;
-    translatedView.querySelector('code').textContent = result.code;
+    const code = translatedView.querySelector('code');
+    if (window.ПодсветитьPython) window.ПодсветитьPython(result.code, code);
+    else code.textContent = result.code;
     translatedView.hidden = false;
   };
   previous.onclick = () => move(-1);

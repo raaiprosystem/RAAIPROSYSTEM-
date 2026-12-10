@@ -196,18 +196,12 @@ body.экран-исходника { overflow: hidden; }
   overflow-wrap: anywhere;
 }
 
-#уроки-из-файлов .легенда-загруженного-кода {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px 18px;
-}
-#уроки-из-файлов .цвет-кода-function { color: #dec8ff; cursor: inherit; }
-#уроки-из-файлов .цвет-кода-import { color: #ffe199; cursor: inherit; }
-#уроки-из-файлов .цвет-кода-variable { color: #bcff91; cursor: inherit; }
+.цвет-кода-function { color: #dec8ff; cursor: inherit; }
+.цвет-кода-import { color: #ffe199; cursor: inherit; }
+.цвет-кода-variable { color: #b7ef7a; cursor: inherit; }
 
-#панель-исходника .python-ошибка { text-decoration: underline wavy #ff8296; text-underline-offset: 3px; }
-#панель-исходника .python-опечатка { text-decoration: underline wavy #ffe199; text-underline-offset: 3px; }
-#панель-исходника .цвет-кода-import { color: #ffe199; }
+.python-ошибка { text-decoration: underline wavy #ff8296; text-underline-offset: 3px; }
+.python-опечатка { text-decoration: underline wavy #ffe199; text-underline-offset: 3px; }
 .проверка-исходника { padding: 0 12px; }
 .проверка-исходника [data-python-status] { margin: 8px 0; }
 .проверка-исходника [data-python-errors] { max-height: 7rem; overflow: auto; }
@@ -216,3 +210,9 @@ body.экран-исходника { overflow: hidden; }
 #уроки-из-файлов [data-upload] { display: inline-block; }
 #уроки-из-файлов [data-glossary] { margin: 8px 0; }
 #уроки-из-файлов [data-glossary] li { overflow-wrap: anywhere; }
+
+.цвета-кода { padding-inline-start: 1.25rem; }
+.цвета-кода li { margin-block: 4px; overflow-wrap: anywhere; }
+#панель-перевода { margin-top: 12px; }
+#панель-перевода h2 { margin-top: 0; }
+#панель-перевода #переводрез[hidden], #панель-перевода #подсказка-перевода[hidden] { display: none; }

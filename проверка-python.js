@@ -66,12 +66,13 @@
     return confirmed.length === 1 ? confirmed[0] : null;
   }
 
-  function analyze(code, parser) {
+  function analyze(code, parser, check = true) {
     const tree = parser.parse(code);
-    const errors = grammarErrors(tree);
+    const errors = check ? grammarErrors(tree) : [];
     const words = [];
     const hidden = [];
     const declarations = new Set();
+    const functions = new Set();
     tree.iterate({ enter(ref) {
       const node = ref.node;
       if (['String', 'FormatString', 'Comment'].includes(ref.name)) {
@@ -88,8 +89,12 @@
         || ['FunctionDefinition', 'ClassDefinition', 'ParamList', 'LambdaExpression'].includes(structural) && !/[=:]/u.test(previous.split(',').at(-1))
         || ['AssignStatement', 'NamedExpression'].includes(structural) && /^\s*[\p{ID_Start}_][\p{ID_Continue}]*(?:\s*:[^=]+)?\s*(?::=|=(?!=))/u.test(code.slice(ref.from, parent.to)) && !previous.includes('=')
         || structural === 'ForStatement' && /^\s*(?:async\s+)?for(?:\s+[\p{ID_Continue}_]+,)*\s*$/u.test(previous);
+      const definition = structural === 'FunctionDefinition' && /^\s*(?:async\s+)?def\s*$/u.test(previous);
+      const callee = structural === 'CallExpression' && parent.firstChild?.from === ref.from
+        || structural === 'MemberExpression' && ref.name === 'PropertyName' && parent.parent?.name === 'CallExpression' && parent.parent.firstChild?.from === parent.from;
       if (declared) declarations.add(text.normalize('NFKC'));
-      words.push({ from: ref.from, to: ref.to, text, imported, declared, property: ref.name === 'PropertyName', fixed: builtins.has(text) });
+      if (definition) functions.add(text.normalize('NFKC'));
+      words.push({ from: ref.from, to: ref.to, text, imported, declared, functionName: definition || callee, property: ref.name === 'PropertyName', fixed: builtins.has(text) });
     } });
     const ranges = new Map(words.map(word => [word.from, word]));
     const derived = [];
@@ -103,7 +108,9 @@
         from: match.index, to: match.index + match[0].length, text: match[0], fixed: true,
       });
     }
+    for (const word of derived) if (!word.property && functions.has(word.text.normalize('NFKC'))) word.functionName = true;
     const diagnostics = [];
+    if (!check) return { words: derived, diagnostics, declarations };
     const diagnosedLines = new Set();
     for (const error of errors) {
       const start = error.from === 0 ? 0 : code.lastIndexOf('\n', error.from - 1) + 1;
@@ -138,6 +145,38 @@
       }
     }
     return { words: derived, diagnostics, declarations };
+  }
+
+
+  function pythonColor(word, declarations) {
+    if (word.imported) return 'цвет-кода-import';
+    if (word.fixed && !declarations.has(word.text.normalize('NFKC'))) return 'py';
+    if (word.functionName) return 'цвет-кода-function';
+    if (!word.property || declarations.has(word.text.normalize('NFKC'))) return 'own';
+    return '';
+  }
+
+  function paintPython(code, target) {
+    const parser = window.RaaiPython?.parser;
+    if (!parser || code.length > 100000) {
+      target.textContent = code;
+      return;
+    }
+    const { words, declarations } = analyze(code, parser, false);
+    const fragment = document.createDocumentFragment();
+    let offset = 0;
+    for (const word of words) {
+      fragment.append(code.slice(offset, word.from));
+      offset = word.to;
+      const color = pythonColor(word, declarations);
+      if (!color) { fragment.append(word.text); continue; }
+      const span = document.createElement('span');
+      span.className = color;
+      span.textContent = word.text;
+      fragment.append(span);
+    }
+    fragment.append(code.slice(offset));
+    target.replaceChildren(fragment);
   }
 
   function mount({ field, overlay, panel, dictionary, speak, sync }) {
@@ -212,11 +251,8 @@
         const part = code.slice(from, to);
         if (!word && !error) { fragment.append(part); continue; }
         const span = document.createElement('span');
-        if (word) {
-          if (word.imported) span.classList.add('цвет-кода-import');
-          else if (word.fixed && !declarations.has(word.text.normalize('NFKC'))) span.classList.add('py');
-          else if (!word.property && !word.fixed || declarations.has(word.text.normalize('NFKC'))) span.classList.add('own');
-        }
+        const color = word && pythonColor(word, declarations);
+        if (color) span.classList.add(color);
         if (error) span.classList.add(error.hint ? 'python-опечатка' : 'python-ошибка');
         span.textContent = part;
         fragment.append(span);
@@ -264,5 +300,27 @@
     return refresh;
   }
 
+  window.ПодсветитьPython = paintPython;
+  window.ЦветаСтрокPython = function(code) {
+    const parser = window.RaaiPython?.parser;
+    if (!parser || code.length > 100000) return null;
+    const { words, declarations } = analyze(code, parser, false);
+    const rows = new Map();
+    let line = 0;
+    let start = 0;
+    let end = code.indexOf('\n');
+    for (const word of words) {
+      while (end !== -1 && word.from > end) {
+        start = end + 1;
+        end = code.indexOf('\n', start);
+        line++;
+      }
+      const color = pythonColor(word, declarations);
+      if (!color) continue;
+      if (!rows.has(line)) rows.set(line, []);
+      rows.get(line).push({ from: word.from - start, to: word.to - start, color });
+    }
+    return rows;
+  };
   window.УстановитьПроверкуPython = mount;
 })();
