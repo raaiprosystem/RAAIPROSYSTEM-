@@ -1,0 +1,27 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 719 78">
+  <title>RAAIPROSYSTEM</title>
+  <defs>
+    <linearGradient id="перелив" x1="0" y1="0" x2="719" y2="116" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#f6ff9f"/>
+      <stop offset=".52" stop-color="#e5f958"/>
+      <stop offset="1" stop-color="#65cf60"/>
+    </linearGradient>
+    <clipPath id="буквы">
+      <path transform="translate(-31 -17.61584317) scale(.31 0.23730368)" d="M120 189q91-77 217-39c80 25 61 96-20 121l76 94h-98l-66-85-89 85 48-107-55 22 28-54 108-28-70 53c83 8 139-35 77-59-43-17-111-10-156-3z"/>
+      <path transform="matrix(1 0 -.22 1 109 0)" clip-rule="evenodd" d="
+        M0 69 17 15h18l18 54H37l-4-12H15l-4 12Zm19-24h10l-5-17Z
+        M52 69l17-54h18l18 54H89l-4-12H67l-4 12Zm19-24h10l-5-17Z
+        M107 69V15h15v54Z
+        M131 69V15h29q17 0 17 17t-17 17h-14v20Zm15-32h12q4 0 4-5t-4-5h-12Z
+        M183 69V15h29q17 0 17 17 0 12-10 15l13 22h-17l-11-20h-6v20Zm15-32h12q4 0 4-5t-4-5h-12Z
+        M254 15h15q17 0 17 17v20q0 17-17 17h-15q-17 0-17-17V32q0-17 17-17Zm3 13q-5 0-5 5v18q0 5 5 5h9q5 0 5-5V33q0-5-5-5Z
+        M291 69l4-13h25q4 0 4-4t-4-4h-12q-16 0-16-16t18-17h29l-4 13h-24q-4 0-4 4t4 4h12q16 0 16 16t-18 17Z
+        M343 15h17l10 19 10-19h16l-19 33v21h-15V48Z
+        M396 69l4-13h25q4 0 4-4t-4-4h-12q-16 0-16-16t18-17h29l-4 13h-24q-4 0-4 4t4 4h12q16 0 16 16t-18 17Z
+        M450 15h48l-4 13h-13v41h-15V28h-16Z
+        M502 15h43l-4 13h-24v8h22l-4 12h-18v8h28l-4 13h-39Z
+        M551 69V15h16l14 24 13-24h16v54h-14V36l-15 24-16-24v33Z"/>
+    </clipPath>
+  </defs>
+  <rect width="719" height="78" fill="url(#перелив)" clip-path="url(#буквы)"/>
+</svg>

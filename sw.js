@@ -1,13 +1,20 @@
 const префикс = 'raaiprosystem-';
-const версия = префикс + 'v7';
+const версия = префикс + 'v19';
 const файлы = [
   './index.html',
+  './озвучка/return.wav',
+  './озвучка/if.wav',
+  './озвучка/dict.wav',
+  './озвучка/import.wav',
+  './озвучка/class.wav',
   './стекло.css',
+  './шрифт-логотипа.woff2',
   './оформление.css',
   './разделы.js',
   './хранение.js',
   './manifest.webmanifest',
   './знак.svg',
+  './знак-шапки.svg',
   './icon-192.png',
   './icon-512.png',
 ];

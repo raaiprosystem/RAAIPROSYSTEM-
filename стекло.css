@@ -1,89 +1,44 @@
-/* Set these tokens on .rg-scene to theme the entire interface. */
-.rg-scene {
-  --rg-night: #031933;
-  --rg-deep: #06244d;
-  --rg-base: #073a73;
-  --rg-blue: #1d7ec1;
-  --rg-teal: #167073;
-  --rg-light: #79e9ff;
-  --rg-accent: #e5f958;
-  --rg-accent-soft: #86eaca;
-  --rg-text: #eefaff;
-  --rg-muted: #c5e7f7;
-  --rg-ink: #142a19;
-  position: relative;
-  isolation: isolate;
-  min-height: 100dvh;
-  margin: 0;
-  color: var(--rg-text);
-  background: var(--rg-night);
-}
-.rg-scene::before {
-  content: "";
-  position: fixed;
-  inset: 0;
-  z-index: -2;
-  pointer-events: none;
+/* Фаски и тени поверх исходной палитры. */
+.панель {
+  border-color: #6ad7ee78;
+  border-top-color: #bdf4f9c9;
   background:
-    radial-gradient(ellipse at 108% 25%, var(--rg-accent), transparent 31%),
-    radial-gradient(ellipse at -22% 78%, var(--rg-light), transparent 44%),
-    radial-gradient(ellipse at 58% -26%, var(--rg-blue), transparent 53%),
-    var(--rg-poster, linear-gradient(transparent, transparent)) center / cover no-repeat,
-    linear-gradient(147deg, var(--rg-deep), var(--rg-base) 45%, var(--rg-night) 88%);
-}
-.rg-scene::after {
-  content: "";
-  position: fixed;
-  z-index: -1;
-  inset: -53vh -17vw 54vh;
-  border-radius: 50%;
-  transform: rotate(-17deg);
-  pointer-events: none;
-  background: linear-gradient(160deg, transparent 56%, color-mix(in srgb, var(--rg-blue) 49%, transparent) 82%, var(--rg-light));
-  box-shadow: 0 34px 49px color-mix(in srgb, var(--rg-blue) 55%, transparent), 0 2px 6px var(--rg-light);
-}
-/* Optional customer footage sits between the scene and the surfaces. */
-.rg-video {
-  position: fixed;
-  inset: 0;
-  z-index: -1;
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-  opacity: .46;
-  pointer-events: none;
-}
-.rg-glass {
-  --rg-edge: 5px;
-  --rg-shadow-y: 13px;
-  --rg-rim: color-mix(in srgb, var(--rg-light) 60%, transparent);
-  border: 1px solid var(--rg-rim);
-  border-radius: 1.25rem;
-  background:
-    linear-gradient(156deg, #edfbff4d, transparent 28%),
-    linear-gradient(124deg, color-mix(in srgb, var(--rg-blue) 65%, transparent), color-mix(in srgb, var(--rg-base) 84%, transparent) 54%, color-mix(in srgb, var(--rg-teal) 65%, transparent));
+    radial-gradient(ellipse at 16% -34%, #b8efff72, transparent 62%),
+    radial-gradient(ellipse at 107% 95%, #d7f55b1f, #209aad38 24%, transparent 57%),
+    linear-gradient(116deg, #53b0eb26, transparent 20%, transparent 85%, #032c581f),
+    linear-gradient(151deg, #1566a2ed, #104b83f5 50%, #087282e8);
   box-shadow:
-    inset 0 1px 2px #effdffd1,
-    inset 0 -7px 12px color-mix(in srgb, var(--rg-light) 22%, transparent),
-    0 var(--rg-edge) 0 -1px color-mix(in srgb, var(--rg-base) 90%, transparent),
-    0 calc(var(--rg-edge) + 1px) 0 -1px color-mix(in srgb, var(--rg-light) 43%, transparent),
-    0 var(--rg-shadow-y) 24px -8px color-mix(in srgb, var(--rg-night) 93%, transparent);
-  backdrop-filter: blur(13px);
+    inset 0 1px 2px #e6fbffbd,
+    inset 1px 0 3px #8ee8ff4d,
+    inset 0 -7px 17px #0697e736,
+    0 3px 6px -3px #021d3ec9,
+    0 14px 23px -8px #021b3dba,
+    0 22px 40px -17px #021b3d80;
 }
-.rg-raised { --rg-edge: 8px; --rg-shadow-y: 23px; }
-.rg-inset {
-  border: 1px solid color-mix(in srgb, var(--rg-light) 55%, transparent);
-  border-radius: .9rem;
-  background: color-mix(in srgb, var(--rg-night) 78%, transparent);
-  box-shadow: inset 0 3px 12px #00112f8c, 0 1px 0 color-mix(in srgb, var(--rg-light) 36%, transparent);
+
+#списокслов, #карточкаслова {
+  border-color: #66d9ff7d;
+  border-top-color: #a4e8ffbe;
+  background:
+    radial-gradient(ellipse at 11% -12%, #65c6f745, transparent 63%),
+    linear-gradient(145deg, #104e7e, #0b3c67 60%, #0b5567);
+  box-shadow:
+    inset 0 1px 2px #c5f3ff91,
+    inset 1px 0 4px #7ce9ff38,
+    0 3px 6px -3px #021b3dcc,
+    0 11px 20px -8px #021b3da3;
 }
-.rg-accent, .rg-glass:is([aria-current]:not([aria-current="false"]), [aria-pressed="true"]) {
-  color: var(--rg-ink);
-  font-weight: 750;
-  border-color: color-mix(in srgb, var(--rg-accent) 48%, white);
-  background: linear-gradient(151deg, color-mix(in srgb, var(--rg-accent) 37%, white), var(--rg-accent-soft) 39%, var(--rg-accent) 83%);
-  box-shadow: inset 0 2px 3px #ffffffce, inset 0 -4px 8px #ffffff44, 0 4px 0 color-mix(in srgb, var(--rg-teal) 72%, var(--rg-accent)), 0 8px 23px color-mix(in srgb, var(--rg-accent) 56%, transparent);
+
+.разделы a, button, select, summary {
+  box-shadow: inset 0 1px 2px #8ee8ff9c, 0 4px 0 -1px #063b85,
+    0 7px 11px -4px #032d5eaa;
 }
-@media (prefers-reduced-motion: reduce) {
-  .rg-video { display: none; }
+
+.разделы a[aria-current], .primary, button[aria-pressed="true"] {
+  box-shadow: inset 0 1px 6px #fff, 0 4px 0 -1px #7bb454,
+    0 7px 15px -4px #e5f95888;
+}
+
+button:active:not(:disabled), .разделы a:active {
+  box-shadow: inset 0 1px 2px #8ee8ff8c, 0 2px 3px #032d5eaa;
 }
