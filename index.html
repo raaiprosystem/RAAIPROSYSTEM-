@@ -1,0 +1,138 @@
+<!doctype html><html lang="ru"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><link rel="manifest" href="manifest.webmanifest"><meta name="theme-color" content="#173e82"><title>RAAIPROSYSTEM</title><style> *{box-sizing:border-box}body{font:16px system-ui;background:#f1f5f9;color:#172337;margin:0}main{max-width:780px;margin:auto;padding:20px}section{background:white;border:1px solid #dce4ed;border-radius:16px;padding:20px;margin:14px 0}h1{font-size:26px}h2{font-size:20px}button{font:inherit;padding:12px;border:1px solid #ccd7e4;border-radius:10px;background:white;cursor:pointer;margin:4px}button.primary{background:#173e82;color:white}pre{white-space:pre-wrap;background:#f4f7fb;padding:16px;border-radius:10px;font:17px/1.7 monospace}.py{color:#245ac6;font-weight:bold}.own{color:#16803c}.bar{height:8px;background:#e3eaf4;border-radius:8px;overflow:hidden}.bar div{height:100%;background:#245ac6}small{color:#526078}#ответ{min-height:48px}button:disabled{opacity:.5} textarea{display:block;width:100%;min-height:135px;margin:12px 0;padding:12px;font:16px/1.5 monospace;border:1px solid #ccd7e4;border-radius:10px}select{font:inherit;padding:8px;max-width:100%}#переводрез{overflow-wrap:anywhere;white-space:pre-wrap} </style><main><small>RAAIPROSYSTEM</small><h1>Учимся читать Python</h1><section id="переводчик"><h2>Переводчик Python-кода</h2><p>Русский ↔ English ↔ 中文. Синтаксис Python не переводится.</p><label>Исходный язык <select id="исходный"><option value="ru">Русский</option><option value="en">English</option><option value="zh">中文</option></select></label> <label>Перевести на <select id="целевой"><option value="en">English</option><option value="zh">中文</option><option value="ru">Русский</option></select></label><textarea id="вводкода" spellcheck="false" aria-label="Исходный код"></textarea><button class="primary" id="перевести">Перевести код</button><button id="обратно">Результат → исходный код</button><button id="изурока">Код из урока</button><label style="display:block"><input type="checkbox" id="тексттоже"> Переводить простые строки и комментарии (может менять поведение программы)</label><pre id="переводрез" aria-live="polite"></pre><button id="копировать">Копировать результат</button><p id="состояниеперевода" aria-live="polite"></p><details><summary>Свой словарь: русский | English | 中文</summary><p>По одной тройке на строку. Для новых имён добавьте соответствия здесь.</p><textarea id="свойсловарь" placeholder="проверить_доступ | check_access | 检查访问"></textarea></details><small>Автономный расширяемый словарь. Неизвестные слова сохраняются и перечисляются. Имена внешних библиотек, атрибуты и сложные строки требуют ручной проверки. Код не исполняется и не отправляется внешнему сервису этим файлом.</small></section><section id="словарныйраздел"><h2>Слова кода · три языка</h2><p>Нажмите на слово в результате перевода или уроке, либо найдите его в словаре.</p><input id="поискслова" placeholder="Поиск на любом языке" style="width:100%;padding:12px;font:inherit" aria-label="Поиск слова"><div><button id="словакода">Слова моего кода</button><button id="всеслова">Весь словарь</button></div><div id="списокслов" style="max-height:220px;overflow:auto"></div><div id="карточкаслова" aria-live="polite"></div></section><section><div id="прогресс"></div><div class="bar"><div id="полоса"></div></div><p><span class="py">Синий — Python</span> · <span class="own">Зелёный — разработчик</span></p></section><section><small id="номер"></small><h2 id="тема"></h2><pre id="код"></pre><p id="вопрос"></p><div id="варианты"></div><p id="ответ" aria-live="polite"></p><button class="primary" id="далее">Следующий урок</button><button id="озвучить">Произнести термин</button></section><section><h2>Пошаговое чтение</h2><p id="шаг"></p><button id="следующая">Следующая строка / действие</button></section><button id="сброс">Сбросить учебный прогресс</button><p><small id="хранение">Прогресс сохраняется локально, если браузер разрешает. Это тренажёр чтения, не исполнитель Python.</small></p></main><script>
+const с=(т)=>`<span class="py">${т}</span>`,з=(т)=>`<span class="own">${т}</span>`;
+const уроки=[
+['Переменная',з('лимит')+с(' = ')+з('2'),'Какое имя придумал разработчик?',['лимит','=','оба'],0,'лимит — свободное имя. Знак = присваивает значение.','присваивание',['Создаётся имя лимит.','Ему присваивается число 2.']],
+['Условие',с('if ')+з('вызовы')+с(' &gt;= ')+з('2')+с(':')+'\n    '+с('print(')+з('"Запрещено"')+с(')'),'Что означает if?',['Повторить','Если','Вернуть'],1,'if (иф) — если. При вызовах = 2 условие истинно.','if',['Предположим, вызовы = 2.','Проверяем: 2 больше или равно 2.','Выводим: Запрещено.']],
+['Функция',с('def ')+з('проверить')+с('(')+з('расход')+с('):')+'\n    '+с('return ')+з('расход')+с(' &lt; ')+з('100'),'Что нельзя переименовать как ключевое слово?',['проверить','расход','return'],2,'return (ритёрн) — возвращает результат функции.','return',['Объявляем функцию проверить.','Предположим, вызываем её с расходом 80.','80 меньше 100 — возвращается True.']],
+['Словарь',з('правила')+с(' = {')+з('"лимит": 2')+с('}')+'\n'+с('print(')+з('правила')+с('[')+з('"лимит"')+с('])'),'Что хранится под ключом лимит?',['2','правила','print'],0,'Словарь связывает ключ с соответствующим значением.','dict',['Создаём словарь правила.','Находим значение по ключу лимит.','Выводим 2.']],
+['Импорт',с('import ')+з('движок'),'Кто выбирает название собственного модуля движок?',['Python','Разработчик'],1,'import (и́мпорт) подключает модуль. Имя собственного модуля выбирает разработчик.','import',['Python ищет модуль движок.','Если он существует и доступен, загружает его.']],
+['Класс',с('class ')+з('Движок')+с(':')+'\n    '+с('pass'),'Какое слово объявляет класс?',['Движок','pass','class'],2,'class (класс) — объявляет класс. pass — пустая операция.','class',['Объявляем класс Движок.','Внутри пока нет рабочих методов.']]];
+let сохранено=[];try{сохранено=JSON.parse(localStorage.getItem('raai-уроки-v1')||'[]');if(!Array.isArray(сохранено))сохранено=[];сохранено=сохранено.filter((x,i,a)=>Number.isInteger(x)&&x>=0&&x<уроки.length&&a.indexOf(x)===i)}catch{}let индекс=уроки.findIndex((_,i)=>!сохранено.includes(i));if(индекс<0)индекс=0;let шаг=0;const эл=имя=>document.getElementById(имя);function прогресс(){эл('прогресс').textContent=`Освоено: ${сохранено.length} из ${уроки.length}`;эл('полоса').style.width=100*сохранено.length/уроки.length+'%'}function показать(){let у=уроки[индекс];шаг=0;эл('номер').textContent=`Урок ${индекс+1} / ${уроки.length}`;эл('тема').textContent=у[0];эл('код').innerHTML=у[1];эл('вопрос').textContent=у[2];эл('ответ').textContent='';эл('шаг').textContent='Нажмите кнопку, чтобы разобрать выполнение.';эл('следующая').disabled=false;эл('далее').disabled=!сохранено.includes(индекс);эл('варианты').replaceChildren();у[3].forEach((в,i)=>{let к=document.createElement('button');к.textContent=в;к.onclick=()=>{if(i===у[4]){эл('ответ').textContent='Верно. '+у[5];if(!сохранено.includes(индекс))сохранено.push(индекс);try{localStorage.setItem('raai-уроки-v1',JSON.stringify(сохранено))}catch{эл('хранение').textContent='Браузер запретил сохранение. Прогресс доступен только до закрытия страницы.'}эл('далее').disabled=false;прогресс()}else эл('ответ').textContent='Попробуйте ещё раз.'};эл('варианты').append(к)});прогресс()};эл('далее').onclick=()=>{индекс=(индекс+1)%уроки.length;показать()};эл('следующая').onclick=()=>{let действия=уроки[индекс][7];эл('шаг').textContent=действия[шаг++];эл('следующая').disabled=шаг>=действия.length};эл('озвучить').onclick=()=>{if(!('speechSynthesis'in window)){эл('ответ').textContent='Озвучивание не поддерживается браузером.';return}let слово=уроки[индекс][6],речь=new SpeechSynthesisUtterance(слово);речь.lang=слово==='присваивание'?'ru-RU':'en-US';speechSynthesis.cancel();speechSynthesis.speak(речь)};эл('сброс').onclick=()=>{if(confirm('Сбросить только прогресс этого тренажёра?')){сохранено=[];try{localStorage.removeItem('raai-уроки-v1')}catch{}индекс=0;показать()}};показать();</script>
+<script>
+(()=>{
+const $=id=>document.getElementById(id), langs=['ru','en','zh'];
+const triples=`лимит|limit|限制
+проверить|check|检查
+проверить_бюджет|check_budget|检查预算
+бюджет|budget|预算
+расход|expense|支出
+потрачено|spent|已花费
+вызовы|calls|调用
+количество_вызовов|call_count|调用次数
+правила|rules|规则
+движок|engine|引擎
+Движок|Engine|引擎类
+результат|result|结果
+первое|first|第一
+второе|second|第二
+вычислить_сумму|calculate_sum|计算总和
+число|number|数字
+сумма|sum_value|总和
+имя|name|名称
+возраст|age|年龄
+пользователь|user|用户
+задача|task|任务
+ошибка|error|错误
+данные|data|数据
+файл|file|文件
+папка|folder|文件夹
+обработчик|handler|处理器
+валидатор|validator|验证器
+состояние|state|状态
+память|memory|记忆
+загрузить|load|加载
+сохранить|save|保存
+выполнить|execute|执行
+запрет|ban|禁止
+Запрещено|Forbidden|禁止执行
+Разрешено|Allowed|允许
+Привет|Hello|你好
+мир|world|世界
+сообщение|message|消息
+значение|value|值
+список|items|列表
+ключ|key|键
+счётчик|counter|计数器
+проверка|validation|验证
+проверить_вызовы|check_calls|检查调用
+максимум_вызовов|max_calls|最大调用次数
+Превышен лимит|Limit exceeded|超出限制`;
+const fixed=new Set(('False None True and as assert async await break class continue def del elif else except finally for from global if import in is lambda nonlocal not or pass raise return try while with yield abs all any ascii bin bool breakpoint bytearray bytes callable chr classmethod compile complex delattr dict dir divmod enumerate eval exec filter float format frozenset getattr globals hasattr hash help hex id input int isinstance issubclass iter len list locals map max memoryview min next object oct open ord pow print property range repr reversed round set setattr slice sorted staticmethod str super tuple type vars zip __import__ self cls json sqlite3 pathlib hashlib uuid os sys math datetime re logging subprocess typing dataclasses contextlib').split(' '));
+const token=/(?:[rRbBuUfF]{0,2})(?:"""[\s\S]*?"""|'{3}[\s\S]*?'{3}|"(?:\\[\s\S]|[^"\\\n])*"|'(?:\\[\s\S]|[^'\\\n])*')|#[^\n]*|[\p{ID_Start}_][\p{ID_Continue}]*/gu;
+let result=''; const esc=x=>x.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+function render(code){let pos=0,out='';for(const m of code.matchAll(token)){out+=esc(code.slice(pos,m.index));out+='<span class="'+(fixed.has(m[0])?'py':'own')+'">'+esc(m[0])+'</span>';pos=m.index+m[0].length} $('переводрез').innerHTML=out+esc(code.slice(pos));}
+$('вводкода').value='def проверить_бюджет(расход, лимит):\n    if расход > лимит:\n        return False\n    return True';
+$('изурока').onclick=()=>{$('вводкода').value=$('код').textContent;$('исходный').value='ru'};
+try{$('свойсловарь').value=localStorage.getItem('raai-code-dictionary')||''}catch{}
+$('свойсловарь').onchange=()=>{try{localStorage.setItem('raai-code-dictionary',$('свойсловарь').value)}catch{}};
+$('перевести').onclick=async()=>{const btn=$('перевести');btn.disabled=true;try{
+const src=$('исходный').value,dst=$('целевой').value,code=$('вводкода').value;const a=langs.indexOf(src),b=langs.indexOf(dst);const map=new Map(),unknown=new Set(),used=new Map();for(const line of (triples+'\n'+$('свойсловарь').value).split('\n')){const t=line.split('|').map(s=>s.trim());if(t.length===3&&t.every(Boolean))map.set(t[a],t[b]);}
+if(src===dst){result=code;render(result);$('состояниеперевода').textContent='Языки совпадают.';return}
+const ident=/^[\p{ID_Start}_][\p{ID_Continue}]*$/u;
+const matches=[...code.matchAll(token)];const protectedNames=new Set();for(const m of matches){if(!ident.test(m[0]))continue;const before=code.slice(0,m.index);if(/\.\s*$/.test(before)||/(?:^|\n)\s*(?:from|import)\s+[^\n]*$/.test(before))protectedNames.add(m[0]);}
+// Keep all names unchanged if the file contains interpolation, dynamic name access, or complex imports.
+if(matches.some(m=>/^[fFrR]{1,2}['"]/.test(m[0]))||/\b(?:eval|exec|getattr|setattr|globals|locals|__import__)\s*\(/.test(code)){result=code;render(result);$('состояниеперевода').textContent='Обнаружены динамические имена или сложные строки. Код оставлен без изменений для безопасности.';return}
+const ids=new Set(matches.filter(m=>ident.test(m[0])).map(m=>m[0]));const planned=new Map();
+for(const name of ids){if(fixed.has(name)||protectedNames.has(name)||/^__.*__$/.test(name))continue;let v=map.get(name);if(!v){const parts=name.split('_');if(parts.length>1&&parts.every(x=>map.has(x)))v=parts.map(x=>map.get(x)).join('_');}if(!v||!ident.test(v)||fixed.has(v)){unknown.add(name);continue}planned.set(name,v)}
+// Reject collisions, including with unchanged names, until stable.
+let changed=true;while(changed){changed=false;const groups=new Map();for(const name of ids){const dest=planned.get(name)||name;const group=groups.get(dest)||[];group.push(name);groups.set(dest,group)}for(const group of groups.values())if(group.length>1)for(const name of group)if(planned.delete(name)){unknown.add(name);changed=true;}}
+let pos=0,out='';for(const m of matches){out+=code.slice(pos,m.index);let v=m[0];if(ident.test(v))v=planned.get(v)||v;else if($('тексттоже').checked){if(v.startsWith('#')){const t=v.slice(1).trim();if(map.has(t))v='# '+map.get(t);else if(t)unknown.add(t)}else if(/^(['"])[^\\\n]*\1$/.test(v)&&!v.startsWith('"""')&&!v.startsWith("\x27\x27\x27")){const t=v.slice(1,-1);if(map.has(t)&&!map.get(t).includes(v[0])&&!map.get(t).includes('\\'))v=v[0]+map.get(t)+v[0];else if(t)unknown.add(t)}}out+=v;pos=m.index+m[0].length;}result=out+code.slice(pos);render(result);$('состояниеперевода').textContent='Переведено имён: '+planned.size+'. '+(unknown.size?'Не переведено: '+[...unknown].join(', ')+'. Добавьте слова в словарь.':'Все распознанные собственные имена обработаны.')+' Внешние имена и атрибуты сохранены. Проверьте результат перед запуском.';
+}catch(e){$('состояниеперевода').textContent='Ошибка: '+e.message}finally{btn.disabled=false}};
+$('обратно').onclick=()=>{if(!result)return;$('вводкода').value=result;const s=$('исходный').value;$('исходный').value=$('целевой').value;$('целевой').value=s;};
+$('копировать').onclick=async()=>{try{await navigator.clipboard.writeText(result);$('состояниеперевода').textContent='Результат скопирован.'}catch{$('состояниеперевода').textContent='Выделите и скопируйте результат вручную.'}};
+
+const учебные=`def|объявить функцию|定义函数|дэф|dìngyì hánshù
+if|если|如果|иф|rúguǒ
+elif|иначе если|否则如果|элиф|fǒuzé rúguǒ
+else|иначе|否则|элс|fǒuzé
+return|вернуть результат|返回结果|ритёрн|fǎnhuí jiéguǒ
+class|объявить класс|定义类|класс|dìngyì lèi
+import|подключить модуль|导入模块|и́мпорт|dǎorù mókuài
+from|из источника|从|фром|cóng
+pass|пустая операция|空操作|пас|kōng cāozuò
+True|истина|真|тру|zhēn
+False|ложь|假|фолс|jiǎ
+None|отсутствие значения|无值|нан|wú zhí
+print|вывести|打印|принт|dǎyìn
+len|длина|长度|лэн|chángdù
+for|цикл перебора|遍历|фор|biànlì
+while|пока|当|уайл|dāng
+in|внутри, в|在|ин|zài
+and|и|与|энд|yǔ
+or|или|或|ор|huò
+not|не|非|нот|fēi
+try|попробовать|尝试|трай|chángshì
+except|перехват исключения|捕获异常|иксэ́пт|bǔhuò yìcháng
+finally|в любом случае|最终|фа́йнэли|zuìzhōng
+with|контекст ресурсов|上下文|уиз|shàngxiàwén
+as|как, псевдоним|作为|эз|zuòwéi
+break|прервать цикл|中断循环|брэйк|zhōngduàn xúnhuán
+continue|продолжить цикл|继续循环|конти́нью|jìxù xúnhuán
+raise|вызвать исключение|抛出异常|рэйз|pāochū yìcháng
+assert|проверить утверждение|断言|эсёрт|duànyán
+async|асинхронный|异步|э́йсинк|yìbù
+await|ожидать|等待|эвэ́йт|děngdài
+yield|выдать значение|生成值|йилд|shēngchéng zhí
+lambda|безымянная функция|匿名函数|ла́мбда|nìmíng hánshù
+list|список|列表|лист|lièbiǎo
+dict|словарь|字典|дикт|zìdiǎn
+str|строка|字符串|стринг|zìfúchuàn
+int|целое число|整数|инт|zhěngshù
+float|число с плавающей точкой|浮点数|флоут|fúdiǎnshù
+bool|логическое значение|布尔值|бул|bùěr zhí
+open|открыть файл|打开文件|о́упэн|dǎkāi wénjiàn
+range|диапазон|范围|рэйндж|fànwéi
+sum|сумма|求和|сам|qiúhé
+input|ввод|输入|и́нпут|shūrù
+self|текущий экземпляр|当前实例|сэлф|dāngqián shílì
+cls|текущий класс|当前类|си-эл-эс|dāngqián lèi`;
+const справка=new Map(учебные.split('\n').map(x=>{const [en,ru,zh,pron,pinyin]=x.split('|');return [en,{ru,en,zh,pron,pinyin,fixed:en!=='self'&&en!=='cls'}]}));
+function записи(){return (triples+'\n'+$('свойсловарь').value).split('\n').map(x=>x.split('|').map(y=>y.trim())).filter(x=>x.length===3&&x.every(Boolean)).map(([ru,en,zh])=>({ru,en,zh,fixed:false}));}
+function найти(w){return справка.get(w)||записи().find(x=>[x.ru,x.en,x.zh].includes(w))||null;}
+function кнопка(т,fn){const b=document.createElement('button');b.textContent=т;b.onclick=fn;return b;}
+function карточка(w){const e=$('карточкаслова');e.replaceChildren();const x=найти(w);const h=document.createElement('h3');h.textContent=w;h.className=fixed.has(w)&&!['self','cls'].includes(w)?'py':'own';e.append(h);const p=document.createElement('p');p.textContent=x?(x.fixed?'Обязательное или встроенное имя Python. Не переводится в исполняемом коде.': 'Собственное имя или словарный термин. Значение зависит от контекста.'):'Перевод отсутствует в локальном словаре. Добавьте свою тройку в словарь.';e.append(p);for(const [lang,label] of [['ru','Русский'],['en','English'],['zh','中文']]){const r=document.createElement('div');r.style.cssText='border-top:1px solid #dce4ed;padding:8px 0';const word=x?.[lang]||'—';const t=document.createElement('span');t.textContent=label+': '+word+(lang==='en'&&x?.pron?' · '+x.pron:lang==='zh'&&x?.pinyin?' · '+x.pinyin:'');r.append(t);if(word!=='—')r.append(кнопка('Произнести',()=>{if(!('speechSynthesis' in window)){p.textContent='Озвучивание не поддерживается браузером.';return}const u=new SpeechSynthesisUtterance(word.replaceAll('_',' '));u.lang={ru:'ru-RU',en:'en-US',zh:'zh-CN'}[lang];speechSynthesis.cancel();speechSynthesis.speak(u)}));e.append(r)}e.scrollIntoView({block:'nearest'});}
+let режим='код';function список(){const q=$('поискслова').value.trim().toLowerCase();let words=режим==='все'?[...new Set([...справка.keys(),...записи().map(x=>x.ru)])]:[...new Set([...($('вводкода').value+'\n'+$('переводрез').textContent).matchAll(/[\p{ID_Start}_][\p{ID_Continue}]*/gu)].map(m=>m[0]))];const el=$('списокслов');el.replaceChildren();for(const w of words){const x=найти(w);if(q&&![w,x?.ru,x?.en,x?.zh].some(v=>v?.toLowerCase().includes(q)))continue;const b=кнопка(w,()=>карточка(w));b.className=fixed.has(w)&&!['self','cls'].includes(w)?'py':'own';el.append(b)}if(!el.childElementCount)el.textContent='Слова не найдены.';}
+$('поискслова').oninput=список;$('словакода').onclick=()=>{режим='код';список()};$('всеслова').onclick=()=>{режим='все';список()};$('вводкода').addEventListener('input',список);$('свойсловарь').addEventListener('input',список);$('перевести').addEventListener('click',список);$('обратно').addEventListener('click',список);$('изурока').addEventListener('click',список);for(const id of ['код','переводрез']){$(id).addEventListener('click',e=>{const w=e.target.closest('span')?.textContent.trim();if(w){const words=w.match(/[\p{ID_Start}_][\p{ID_Continue}]*/gu);if(words?.length===1)карточка(words[0]);else if(words?.length){$('поискслова').value=words[0];режим='все';список();карточка(words[0])}}});}список();
+
+})();
+</script><script>if ("serviceWorker" in navigator) navigator.serviceWorker.register("./sw.js").catch(console.error);</script></html>
