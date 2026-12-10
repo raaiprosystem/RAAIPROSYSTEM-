@@ -32,6 +32,7 @@
   const filename = name => name.split('/').at(-1);
   const number = value => String(value);
   let project = [];
+  let githubProject;
   let fileIndex = 0;
   let stepIndex = 0;
   let loadId = 0;
@@ -225,14 +226,15 @@
     }
     const stem = path.join('/');
     if (!stem) return null;
-    const candidates = project.filter(item => {
+    const candidates = (githubProject?.catalog || project).filter(item => {
       const stripped = item.name.replace(/\.[^.\/]+$/, '');
       const suffixes = [stem, stem + '/index', stem + '/__init__'];
       if (item.name === stem || suffixes.includes(stripped)) return true;
       if (!python || relative) return false;
       return suffixes.some(suffix => stripped.endsWith('/' + suffix));
     });
-    return candidates.length === 1 ? candidates[0] : null;
+    if (candidates.length !== 1) return null;
+    return project.find(item => item.name === candidates[0].name) || candidates[0];
   }
 
 
@@ -409,6 +411,10 @@
       link.type = 'button';
       link.textContent = context.step ? 'К объявлению · строка ' + (context.step.line + 1) : 'Открыть ' + context.target.name;
       link.onclick = () => {
+        if (!project.includes(context.target) && githubProject) {
+          githubProject.open(context.target.name);
+          return;
+        }
         fileIndex = project.indexOf(context.target);
         stepIndex = context.step ? context.target.steps.indexOf(context.step) : 0;
         render();
@@ -489,6 +495,7 @@
     }
     const entryPriority = file => /^(?:package|plugin|manifest|hooks)\.json$/i.test(filename(file.name)) ? 0
       : /^(?:__main__|main|index|plugin|extension)\./i.test(filename(file.name)) ? 1 : 2;
+    githubProject = undefined;
     project = loaded.sort((a, b) => entryPriority(a) - entryPriority(b) || a.name.localeCompare(b.name));
     files.replaceChildren(...project.map((file, index) => new Option(file.name, number(index))));
     fileIndex = 0;
@@ -511,6 +518,22 @@
     ];
     void load(example.map(({name, content}) => new File([content], name)));
   }
+  panel.addEventListener('raaiprosystem:github-file', event => {
+    const { name, contents, session, catalog, open } = event.detail;
+    ++loadId;
+    if (githubProject?.session !== session) project = [];
+    githubProject = { session, catalog: catalog.map(entry => ({ name: entry.path })), open };
+    fileIndex = project.findIndex(file => file.name === name);
+    if (fileIndex < 0) {
+      fileIndex = project.length;
+      project.push(buildFile(name, contents));
+    }
+    stepIndex = 0;
+    status.textContent = 'Файл из GitHub: ' + name;
+    workspace.hidden = false;
+    render();
+    title.focus();
+  });
   panel.querySelector('[data-example]').onclick = openExample;
   if (new URL(location.href).searchParams.get('пример') === '1') openExample();
 
