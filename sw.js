@@ -1,5 +1,5 @@
 const префикс = 'raaiprosystem-';
-const версия = префикс + 'v24';
+const версия = префикс + 'v25';
 const файлы = [
   './index.html',
   './озвучка/return.wav',
@@ -26,7 +26,8 @@ const ресурсы = new Set(файлы.map(файл => new URL(файл, self
 
 self.addEventListener('install', событие => {
   self.skipWaiting();
-  событие.waitUntil(caches.open(версия).then(кэш => кэш.addAll(файлы)));
+  const запросы = файлы.map(файл => new Request(new URL(файл, self.location), { cache: 'reload' }));
+  событие.waitUntil(caches.open(версия).then(кэш => кэш.addAll(запросы)));
 });
 
 self.addEventListener('activate', событие => {
@@ -43,13 +44,21 @@ self.addEventListener('fetch', событие => {
   const запрос = событие.request;
   if (запрос.method !== 'GET' || !запрос.url.startsWith(self.registration.scope)) return;
 
-  if (запрос.mode === 'navigate') {
-    событие.respondWith(caches.open(версия).then(async кэш => {
-      return (await кэш.match(оболочка)) || fetch(запрос);
-    }));
-  } else if (ресурсы.has(запрос.url)) {
-    событие.respondWith(caches.open(версия).then(async кэш => {
-      return (await кэш.match(запрос)) || fetch(запрос);
-    }));
-  }
+  const навигация = запрос.mode === 'navigate';
+  const адрес = new URL(запрос.url);
+  const главная = адрес.pathname === new URL(self.registration.scope).pathname
+    || адрес.pathname === new URL(оболочка).pathname;
+  if (навигация ? !главная : !ресурсы.has(запрос.url)) return;
+
+  событие.respondWith((async () => {
+    try {
+      const ответ = await fetch(запрос, { cache: 'no-cache' });
+      if (ответ.status < 500) return ответ;
+      return (await caches.match(навигация ? оболочка : запрос, { cacheName: версия })) || ответ;
+    } catch (ошибка) {
+      const сохранённое = await caches.match(навигация ? оболочка : запрос, { cacheName: версия });
+      if (сохранённое) return сохранённое;
+      throw ошибка;
+    }
+  })());
 });
