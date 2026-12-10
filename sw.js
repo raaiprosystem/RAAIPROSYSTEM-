@@ -1,5 +1,5 @@
 const префикс = 'raaiprosystem-';
-const версия = префикс + 'v23';
+const версия = префикс + 'v24';
 const файлы = [
   './index.html',
   './озвучка/return.wav',
