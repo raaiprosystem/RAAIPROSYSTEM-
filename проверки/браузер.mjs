@@ -7,6 +7,9 @@ import path from 'node:path';
 import { Script } from 'node:vm';
 import { fileURLToPath } from 'node:url';
 
+import { краткийИтог } from './итог.mjs';
+
+await краткийИтог(async () => {
 const корень = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const каталог = path.join(корень, 'проверки', 'доказательства');
 const профиль = await fs.mkdtemp(path.join(tmpdir(), 'raaiprosystem-chrome-'));
@@ -175,10 +178,11 @@ try {
     await командаБраузера('Network.emulateNetworkConditions',{offline:false,latency:0,downloadThroughput:-1,uploadThroughput:-1});
   }
   await fs.writeFile(path.join(каталог,'браузер.json'),JSON.stringify(отчёт,null,2)+'\n');
-  console.log(JSON.stringify(отчёт));
-  if(отчёт.some(строка=>строка.результат==='FAIL')) process.exitCode=1;
+  const сбои = отчёт.filter(строка => строка.результат === 'FAIL');
+  return сбои.length ? сбои[0].проверка + ' · сбоев ' + сбои.length + ' · проверки/доказательства/браузер.json' : '';
 } finally {
   ws?.close();
   хром?.kill();
   сервер.close();
 }
+});

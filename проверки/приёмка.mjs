@@ -1,8 +1,11 @@
-import { readFile } from 'node:fs/promises';
+import { mkdtemp, readFile, writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { краткийИтог } from './итог.mjs';
 import { createHash } from 'node:crypto';
 import { dirname, isAbsolute, relative, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
+await краткийИтог(async () => {
 const корень = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const условия = [
   'архитектура', 'синтаксис', 'логика', 'функциональность', 'зависимости',
@@ -15,7 +18,8 @@ if (матрица.map(блок => блок.id).join() !== эталон.join()) 
   throw new Error('В матрице ожидаются ровно Б01–Б23 в исходном порядке');
 }
 
-const выбранный = process.argv[2];
+const параметры = process.argv.slice(2);
+const выбранный = параметры.find(значение => значение !== '--журнал');
 if (выбранный && !эталон.includes(выбранный)) throw new Error('Неизвестный блок: ' + выбранный);
 const очередь = выбранный ? матрица.filter(блок => блок.id === выбранный) : матрица;
 const результат = [];
@@ -23,8 +27,14 @@ for (const блок of очередь) {
   const причины = await сверитьБлок(блок);
   результат.push({ блок: блок.id, статус: причины.length ? 'BLOCKED' : 'PASS', причины });
 }
-console.log(JSON.stringify(результат, null, 2));
-process.exitCode = результат.some(блок => блок.статус !== 'PASS') ? 1 : 0;
+const сбои = результат.filter(блок => блок.статус !== 'PASS');
+if (параметры.includes('--журнал')) {
+  const каталог = await mkdtemp(resolve(tmpdir(), 'raaiprosystem-priemka-'));
+  const журнал = resolve(каталог, 'приёмка.json');
+  await writeFile(журнал, JSON.stringify(результат, null, 2) + '\n');
+  if (сбои.length) return сбои[0].блок + ' · блоков с замечаниями ' + сбои.length + ' · ' + журнал;
+}
+return сбои.length ? сбои[0].блок + ' · ' + сбои[0].причины[0] : '';
 
 async function сверитьБлок(блок) {
   if (!блок.доказательство) return ['В матрице отсутствует доказательство'];
@@ -100,3 +110,4 @@ function локальныйПуть(путь) {
   }
   return полный;
 }
+});

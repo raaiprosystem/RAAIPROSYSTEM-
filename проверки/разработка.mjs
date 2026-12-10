@@ -2,7 +2,9 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { createContext, runInContext } from 'node:vm';
 
-try {
+import { краткийИтог } from './итог.mjs';
+
+await краткийИтог(async () => {
   const sandbox = createContext({ window: {} });
   const load = path => runInContext(readFileSync(new URL('../' + path, import.meta.url), 'utf8'), sandbox);
   load('анализатор-python/lezer-python.js');
@@ -22,8 +24,4 @@ try {
   assert.equal(issue.line, 1, 'строка диагностики');
   assert.equal(issue.fix?.value, ':', 'правка двоеточия');
   assert.equal(analyze(broken.slice(0, issue.fix.from) + issue.fix.value + broken.slice(issue.fix.to)).diagnostics.length, 0, 'исправленный код');
-  process.stdout.write('OK\n');
-} catch (error) {
-  process.stderr.write('FAIL ' + String(error.code === 'ERR_ASSERTION' ? error.message.split('\n')[0] : error.name).slice(0, 120) + '\n');
-  process.exitCode = 1;
-}
+});
