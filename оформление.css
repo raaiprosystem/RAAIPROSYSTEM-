@@ -204,3 +204,15 @@ body.экран-исходника { overflow: hidden; }
 #уроки-из-файлов .цвет-кода-function { color: #dec8ff; cursor: inherit; }
 #уроки-из-файлов .цвет-кода-import { color: #ffe199; cursor: inherit; }
 #уроки-из-файлов .цвет-кода-variable { color: #bcff91; cursor: inherit; }
+
+#панель-исходника .python-ошибка { text-decoration: underline wavy #ff8296; text-underline-offset: 3px; }
+#панель-исходника .python-опечатка { text-decoration: underline wavy #ffe199; text-underline-offset: 3px; }
+#панель-исходника .цвет-кода-import { color: #ffe199; }
+.проверка-исходника { padding: 0 12px; }
+.проверка-исходника [data-python-status] { margin: 8px 0; }
+.проверка-исходника [data-python-errors] { max-height: 7rem; overflow: auto; }
+.проверка-исходника .карточка-проверки-python { margin: 8px 0; max-height: 32vh; overflow: auto; }
+#панель-исходника [data-python-word][hidden] { display: none; }
+#уроки-из-файлов [data-upload] { display: inline-block; }
+#уроки-из-файлов [data-glossary] { margin: 8px 0; }
+#уроки-из-файлов [data-glossary] li { overflow-wrap: anywhere; }

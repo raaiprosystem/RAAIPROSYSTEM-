@@ -8,6 +8,13 @@
   const title = panel.querySelector('h3');
   const explanation = panel.querySelector('[data-explanation]');
   const source = panel.querySelector('code');
+  const glossary = panel.querySelector('[data-glossary]');
+  const glossaryItems = glossary.querySelector('ul');
+  const glossaryStatus = glossary.querySelector('p');
+  const translation = panel.querySelector('[data-lesson-translation]');
+  const targetLanguage = translation.querySelector('select');
+  const translatedView = translation.querySelector('pre');
+  const translatedStatus = translation.querySelector('p');
   const question = panel.querySelector('[data-question]');
   const choices = panel.querySelector('[data-choices]');
   const feedback = panel.querySelector('[data-feedback]');
@@ -97,7 +104,7 @@
     import: ['Зависимости', 'Импорт даёт этому файлу доступ к коду из другого модуля.', 'Что делает эта строка?', ['Подключает зависимость', 'Возвращает результат функции', 'Объявляет условие']],
     class: ['Класс', 'Класс объединяет данные и методы. Найдите методы внутри этого блока и посмотрите, какие данные они используют.', 'Что объявлено здесь?', ['Класс', 'Цикл', 'Импорт']],
     function: ['Функция', 'Заголовок задаёт имя и параметры. Дальше посмотрите вызовы и return в её теле, чтобы проследить, что она принимает и возвращает.', 'Что задаёт объявление?', ['Функцию', 'Зависимость', 'Условие']],
-    condition: ['Условие', 'Вычисляется выражение в условии. От его значения зависит, какая ветка будет выполнена.', 'Что определяет условие?', ['Будет ли выполнена ветка', 'Имя импортируемого файла', 'Количество параметров функции']],
+    condition: ['Условие', 'Вычисляется выражение в условии. От его значения зависит, какая ветка будет выполнена.', 'Что олимитяет условие?', ['Будет ли выполнена ветка', 'Имя импортируемого файла', 'Количество параметров функции']],
     loop: ['Повторение', 'Цикл повторяет действия из своего тела. Посмотрите, по чему он проходит или какое условие проверяет.', 'Зачем здесь цикл?', ['Чтобы повторить действия', 'Чтобы объявить класс', 'Чтобы подключить модуль']],
     result: ['Возвращаемое значение', 'return завершает текущий вызов и отдаёт указанное значение вызывающему коду.', 'Куда попадёт значение после return?', ['В вызывающий код', 'В список импортов', 'В комментарий']],
     export: ['Экспорт', 'Этот файл отдаёт другим модулям часть своего кода. Сопоставьте экспорт с импортами в других файлах проекта.', 'Кому доступен экспорт?', ['Модулям, которые его подключают', 'Только комментарию рядом', 'Только циклу в этой строке']],
@@ -327,6 +334,28 @@
     row.append(line.slice(cursor));
   }
 
+
+  function showGlossary(words) {
+    glossaryItems.replaceChildren();
+    for (const word of words) {
+      const match = window.СловарьДляКода?.(word);
+      if (!match) continue;
+      const item = document.createElement('li');
+      const lang = /\p{Script=Han}/u.test(word) ? 'zh-CN' : /\p{Script=Cyrillic}/u.test(word) ? 'ru-RU' : 'en-US';
+      const text = document.createElement('span');
+      text.textContent = word + ' · ' + [match.ru, match.en, match.zh].filter(meaning => meaning && meaning !== word).join(' · ');
+      const audio = document.createElement('button');
+      audio.type = 'button';
+      audio.textContent = '🔊';
+      audio.setAttribute('aria-label', 'Озвучить ' + word);
+      audio.onclick = () => window.ПроизнестиСловоКода?.(word, lang, glossaryStatus);
+      item.append(text, audio);
+      glossaryItems.append(item);
+      if (glossaryItems.children.length >= 15) break;
+    }
+    glossaryStatus.textContent = glossaryItems.childElementCount ? '' : 'Для слов в этом фрагменте нет перевода в локальном словаре.';
+  }
+
   function showSource(file, index, rangeStart = Math.max(0, index - 2)) {
     const end = Math.min(file.lines.length, index + 7);
     source.replaceChildren();
@@ -338,12 +367,19 @@
       source.append(row);
     }
     jump.value = number(index + 1);
+    const words = new Set([...source.querySelectorAll('span[class^="цвет-кода-"]')].map(part => part.textContent).filter(text => /^[\p{ID_Start}_$][\p{ID_Continue}$]*$/u.test(text)));
+    for (const match of file.lines[index].matchAll(/[\p{ID_Start}_$][\p{ID_Continue}$]*/gu)) words.add(match[0]);
+    showGlossary(words);
   }
 
   function render() {
     const file = project[fileIndex];
     const step = file.steps[stepIndex];
     files.value = number(fileIndex);
+    translation.hidden = extension(file.name) !== 'py';
+    targetLanguage.value = '';
+    translatedView.hidden = true;
+    translatedStatus.textContent = '';
     jump.max = number(file.lines.length);
     title.textContent = (stepIndex + 1) + ' / ' + file.steps.length + ' · ' + step.title;
     const context = contextFor(file, step);
@@ -390,10 +426,8 @@
     title.focus();
   }
 
-  input.addEventListener('change', async () => {
-    const selected = [...input.files];
+  async function load(selected) {
     if (!selected.length) return;
-    input.value = '';
     const request = ++loadId;
     status.textContent = 'Разбираю файлы…';
     const loaded = [];
@@ -442,11 +476,40 @@
     workspace.hidden = false;
     render();
     status.textContent = 'Файлов в разборе: ' + project.length + '.' + warnings;
+  }
+  input.addEventListener('change', () => {
+    const selected = [...input.files];
+    input.value = '';
+    void load(selected);
   });
+
+  panel.querySelector('[data-upload]').onclick = () => input.click();
+  function openExample() {
+    const example = [
+      { name: 'пример/main.py', content: 'from limits import лимит\n\n\ndef проверить_бюджет(расход):\n    if расход > лимит:\n        return False\n    return True\n\n\nпроверить_бюджет(150)' },
+      { name: 'пример/limits.py', content: 'лимит = 100' },
+    ];
+    void load(example.map(({name, content}) => new File([content], name)));
+  }
+  panel.querySelector('[data-example]').onclick = openExample;
+  if (new URL(location.href).searchParams.get('пример') === '1') openExample();
+
   files.onchange = () => { fileIndex = Number(files.value); stepIndex = 0; render(); };
   jump.onchange = () => {
     if (!jump.validity.valid || !jump.value) return;
     showSource(project[fileIndex], Number(jump.value) - 1);
+  };
+  targetLanguage.onchange = () => {
+    const file = project[fileIndex];
+    const target = targetLanguage.value;
+    translatedView.hidden = true;
+    translatedStatus.textContent = '';
+    if (!target || !window.ПереводКода) return;
+    const original = document.getElementById('исходный').value;
+    const result = window.ПереводКода(file.lines.join('\n'), original, target);
+    translatedStatus.textContent = result.message;
+    translatedView.querySelector('code').textContent = result.code;
+    translatedView.hidden = false;
   };
   previous.onclick = () => move(-1);
   next.onclick = () => move(1);

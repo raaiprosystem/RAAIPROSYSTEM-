@@ -1,5 +1,5 @@
 const префикс = 'raaiprosystem-';
-const версия = префикс + 'v22';
+const версия = префикс + 'v23';
 const файлы = [
   './index.html',
   './озвучка/return.wav',
@@ -12,6 +12,8 @@ const файлы = [
   './оформление.css',
   './разделы.js',
   './уроки-из-файлов.js',
+  './проверка-python.js',
+  './анализатор-python/lezer-python.js',
   './хранение.js',
   './manifest.webmanifest',
   './знак.svg',
