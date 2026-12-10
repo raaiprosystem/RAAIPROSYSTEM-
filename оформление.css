@@ -195,3 +195,12 @@ body.экран-исходника { overflow: hidden; }
   max-width: 100%;
   overflow-wrap: anywhere;
 }
+
+#уроки-из-файлов .легенда-загруженного-кода {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 18px;
+}
+#уроки-из-файлов .цвет-кода-function { color: #dec8ff; cursor: inherit; }
+#уроки-из-файлов .цвет-кода-import { color: #ffe199; cursor: inherit; }
+#уроки-из-файлов .цвет-кода-variable { color: #bcff91; cursor: inherit; }

@@ -154,6 +154,7 @@
   function buildFile(name, text) {
     const lines = text.split(/\r\n?|\n/);
     const steps = [];
+    const lineContext = [];
     const ext = extension(name);
     if (ext === 'json') {
       let data;
@@ -179,6 +180,7 @@
       const state = { quote: '' };
       const counts = new Map();
       for (const [line, raw] of lines.entries()) {
+        lineContext.push(state.quote);
         const insideLiteral = state.quote && state.quote !== '*/';
         const snippet = redactComments(raw, state, ext === 'py');
         if (insideLiteral || !snippet) continue;
@@ -198,7 +200,7 @@
     if (!steps.length) {
       steps.push({ title: 'Чтение файла', line: 0, explanation: 'Разбор не распознал здесь знакомых конструкций. Выберите строку в поле «К строке», чтобы прочитать нужный фрагмент.' });
     }
-    return { name, lines, steps };
+    return { name, lines, steps, lineContext };
   }
 
   function findModule(current, specifier) {
@@ -266,12 +268,72 @@
     return { text: '' };
   }
 
+  const keywords = new Set(('False None True and as assert async await break case catch class const continue debugger def default del delete do else elif enum except export extends finally for from function get global if implements import in instanceof interface is lambda let match new nonlocal not null of or pass private protected public raise return set static super switch this throw true try type typeof undefined var void while with yield false satisfies keyof readonly declare abstract').split(' '));
+  const codeTokens = /(?<comment>\/\/.*|#.*|\/\*.*?(?:\*\/|$))|(?<literal>"""[\s\S]*?(?:"""|$)|'''[\s\S]*?(?:'''|$)|"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'|\x60(?:\\.|[^\x60\\])*\x60)|(?<name>[\p{L}_$][\p{L}\p{M}\p{N}_$]*)|(?<other>[^\s])/gu;
+
+  function colorLine(row, file, index, line) {
+    if (extension(file.name) === 'json') {
+      row.append(line);
+      return;
+    }
+    const python = extension(file.name) === 'py';
+    const quote = file.lineContext[index];
+    let cursor = 0;
+    if (quote) {
+      const closing = line.indexOf(quote);
+      cursor = closing === -1 ? line.length : closing + quote.length;
+      row.append(line.slice(0, cursor));
+    }
+    const start = cursor;
+    const tokens = [...line.slice(start).matchAll(codeTokens)];
+    const clean = line.trim();
+    const importing = /^(?:import\b|from\s+\S+\s+import\b)/u.test(clean)
+      || !python && /\brequire\s*\(/u.test(clean)
+      || !python && /^export\b.*\bfrom\b/u.test(clean);
+    const functionName = clean.match(patterns[3][1])?.[1] || clean.match(patterns[4][1])?.[1];
+    let inImport = importing && !/^(?:const|let|var)\b/u.test(clean);
+    let afterRequire = false;
+    for (const [i, token] of tokens.entries()) {
+      const text = token[0];
+      const at = token.index + start;
+      row.append(line.slice(cursor, at));
+      cursor = at + text.length;
+      if (token.groups.comment) {
+        row.append(text);
+        if (!text.startsWith('/*')) break;
+        continue;
+      }
+      let color = '';
+      if (text === ';') inImport = false;
+      if (!python && text === 'require' && tokens[i + 1]?.[0] === '(') afterRequire = true;
+      if (token.groups.literal && (inImport || afterRequire)) {
+        color = 'import';
+        afterRequire = false;
+      }
+      if (token.groups.name && !keywords.has(text)) {
+        if (inImport || afterRequire) color = 'import';
+        else if (text === functionName || tokens[i + 1]?.[0] === '(') color = 'function';
+        else if (tokens[i - 1]?.[0] !== '.') color = 'variable';
+      }
+      if (color) {
+        const part = document.createElement('span');
+        part.className = 'цвет-кода-' + color;
+        part.textContent = text;
+        row.append(part);
+      } else {
+        row.append(text);
+      }
+    }
+    row.append(line.slice(cursor));
+  }
+
   function showSource(file, index, rangeStart = Math.max(0, index - 2)) {
     const end = Math.min(file.lines.length, index + 7);
     source.replaceChildren();
     for (let i = rangeStart; i < end; i++) {
       const row = document.createElement(i === index ? 'mark' : 'span');
-      row.textContent = number(i + 1).padStart(4, ' ') + '  ' + file.lines[i].slice(0, 1200);
+      row.append(number(i + 1).padStart(4, ' ') + '  ');
+      colorLine(row, file, i, file.lines[i].slice(0, 1200));
       if (i !== rangeStart) source.append('\n');
       source.append(row);
     }
