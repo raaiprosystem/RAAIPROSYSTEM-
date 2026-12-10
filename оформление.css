@@ -216,3 +216,37 @@ body.экран-исходника { overflow: hidden; }
 #панель-перевода { margin-top: 12px; }
 #панель-перевода h2 { margin-top: 0; }
 #панель-перевода #переводрез[hidden], #панель-перевода #подсказка-перевода[hidden] { display: none; }
+
+/* Внутреннее окно кода сохраняет размеры существующей панели. */
+.редактор-codemirror > #вводкода, .редактор-codemirror > #цвет-исходника { display: none; }
+.редактор-codemirror .cm-editor {
+  min-height: 15rem;
+  color: var(--текст);
+  font: inherit;
+}
+.редактор-codemirror .cm-scroller {
+  max-height: 55vh;
+  font-family: ui-monospace, Consolas, monospace;
+  line-height: 1.5;
+}
+.редактор-codemirror .cm-content { min-height: 15rem; padding: 12px 0; caret-color: var(--текст); }
+.редактор-codemirror .cm-line { padding: 0 12px; }
+.редактор-codemirror .cm-gutters {
+  padding-top: 12px;
+  color: #b7d9f9;
+  background: #051e3f78;
+  border-right: 1px solid #82caff38;
+}
+.редактор-codemirror .cm-gutterElement { min-width: 2em; }
+.редактор-codemirror .cm-cursor { border-color: var(--текст); }
+.редактор-codemirror .cm-tooltip-autocomplete {
+  color: #edf7ff;
+  background: #072d52;
+  border: 1px solid #70b7ea;
+  border-radius: 8px;
+}
+.редактор-codemirror .cm-tooltip-autocomplete > ul { max-width: min(85vw, 42rem); }
+.редактор-codemirror .cm-tooltip-autocomplete > ul > li { padding: 0.3em 0.6em; }
+.редактор-codemirror .cm-tooltip-autocomplete > ul > li[aria-selected] { background: #176196; }
+.исходник-развёрнут .редактор-codemirror .cm-editor { height: 100%; min-height: 0; }
+.исходник-развёрнут .редактор-codemirror .cm-scroller { max-height: none; }

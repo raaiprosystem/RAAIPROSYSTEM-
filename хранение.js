@@ -77,3 +77,59 @@ for (const кнопка of ['обратно', 'изурока']) {
   document.getElementById(кнопка).addEventListener('click', сохранить);
 }
 восстановить().catch(сбойХранения);
+
+const историяКлюч = 'переводы';
+const историяПанель = document.getElementById('история-переводов');
+const историяСписок = document.getElementById('список-переводов');
+const форматы = { ru: 'RU', en: 'EN', zh: '中文' };
+const датаПеревода = new Intl.DateTimeFormat('ru', { dateStyle: 'short', timeStyle: 'short' });
+let версияПеревода = 0;
+
+function показатьИсторию(записи) {
+  историяПанель.hidden = !записи.length;
+  историяСписок.replaceChildren(...записи.map(перевод => {
+    const кнопка = document.createElement('button');
+    кнопка.type = 'button';
+    кнопка.textContent = форматы[перевод.source] + ' → ' + форматы[перевод.target] + ' · ' + датаПеревода.format(перевод.date);
+    кнопка.title = перевод.code.split('\n').find(строка => строка.trim())?.slice(0, 100) || '';
+    кнопка.addEventListener('click', () => window.ВосстановитьПереводКода(перевод));
+    const строка = document.createElement('li');
+    строка.append(кнопка);
+    return строка;
+  }));
+}
+
+async function обновитьИсторию(перевод) {
+  const версия = версияПеревода;
+  const подключение = await база;
+  const операция = подключение.transaction(таблица, перевод ? 'readwrite' : 'readonly');
+  const хранилище = операция.objectStore(таблица);
+  const запрос = хранилище.get(историяКлюч);
+  const записи = await new Promise((готово, сбой) => {
+    let история = [];
+    запрос.onsuccess = () => {
+      история = Array.isArray(запрос.result) ? запрос.result : [];
+      if (перевод) {
+        история = [перевод, ...история.filter(запись => запись.code !== перевод.code ||
+          запись.source !== перевод.source || запись.target !== перевод.target)].slice(0, 10);
+        хранилище.put(история, историяКлюч);
+      }
+    };
+    операция.oncomplete = () => готово(история);
+    операция.onabort = () => сбой(операция.error);
+  });
+  if (версия !== версияПеревода) return;
+  показатьИсторию(записи);
+  if (!перевод && записи[0]) window.ВосстановитьПереводКода(записи[0]);
+}
+
+function сбойИстории() {
+  const статус = document.getElementById('состояниеперевода');
+  статус.textContent = 'История переводов недоступна на этом устройстве.';
+}
+
+window.addEventListener('raaiprosystem:перевод', событие => {
+  версияПеревода++;
+  if (событие.detail.code) обновитьИсторию(событие.detail).catch(сбойИстории);
+});
+обновитьИсторию().catch(сбойИстории);

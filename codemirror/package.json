@@ -1,0 +1,19 @@
+{
+  "name": "raaiprosystem-editor",
+  "version": "1.0.0",
+  "private": true,
+  "dependencies": {
+    "@codemirror/autocomplete": "6.20.4",
+    "@codemirror/commands": "6.11.2",
+    "@codemirror/lang-python": "6.2.1",
+    "@codemirror/language": "6.13.1",
+    "@codemirror/state": "6.7.6",
+    "@codemirror/view": "6.44.3"
+  },
+  "scripts": {
+    "build": "esbuild editor.js --bundle --format=iife --minify-whitespace --legal-comments=none --outfile=bundle.js"
+  },
+  "devDependencies": {
+    "esbuild": "0.28.2"
+  }
+}

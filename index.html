@@ -17,6 +17,7 @@
 <pre id="переводрез" aria-label="Переведённый код" hidden></pre>
 <button id="копировать">Копировать результат</button>
 <p id="состояниеперевода" aria-live="polite"></p>
+<details id="история-переводов" hidden><summary>История переводов</summary><ul id="список-переводов"></ul></details>
 </section><button id="обратно">Результат → исходный код</button><button id="изурока">Код из урока</button><label style="display:block"><input type="checkbox" id="тексттоже"> Переводить простые строки и комментарии (может менять поведение программы)</label><small>Автономный расширяемый словарь. Неизвестные слова сохраняются и перечисляются. Имена внешних библиотек, атрибуты и сложные строки требуют ручной проверки. Код не исполняется и не отправляется внешнему сервису этим файлом.</small></section></div><div class="экран" id="словарь"><section class="панель" id="словарныйраздел"><h1>Словарь кода</h1><details id="цвета-словаря"><summary>Словарь программирования · Цвета кода</summary><div data-цвета-кода></div></details><a id="вернуться-к-коду" href="#редактор" hidden>Вернуться к коду</a><p>Нажмите на слово в результате перевода или уроке, либо найдите его в словаре.</p><input id="поискслова" placeholder="Поиск на любом языке" style="width:100%;padding:12px;font:inherit" aria-label="Поиск слова"><div><button id="словакода">Слова моего кода</button><button id="всеслова">Весь словарь</button></div><div class="словарная-сетка"><div id="списокслов"></div><div id="карточкаслова" aria-live="polite"></div></div><details><summary>Свой словарь: русский | English | 中文</summary><p>По одной тройке на строку. Для новых имён добавьте соответствия здесь.</p><textarea id="свойсловарь" placeholder="проверить_доступ | check_access | 检查访问"></textarea></details></section></div><div class="экран" id="обучение"><section class="панель"><h1>Обучение Python</h1><div id="прогресс"></div><div class="bar"><div id="полоса"></div></div><p><span class="py">Синий — Python</span> · <span class="own">Зелёный — разработчик</span></p></section><section class="панель" id="уроки-из-файлов">
 <h2>Урок по своим файлам</h2>
 <p>Выберите код или ZIP-архив проекта. Разбор покажет, где читать настройки, импорты и функции.</p>
@@ -60,7 +61,7 @@
 <li><span class="python-ошибка">Красное подчёркивание</span> — ошибка синтаксиса</li>
 <li><span class="python-опечатка">Жёлтое подчёркивание</span> — возможная опечатка</li>
 </ul></template>
-<script src="анализатор-python/lezer-python.js"></script>
+<script src="codemirror/bundle.js"></script>
 <script src="проверка-python.js"></script>
 <script>
 const уроки=[
@@ -209,17 +210,41 @@ let changed=true;while(changed){changed=false;const groups=new Map();for(const n
 let pos=0,out='';for(const m of matches){out+=code.slice(pos,m.index);let v=m[0];if(ident.test(v))v=planned.get(v)||v;else if(translateText){if(v.startsWith('#')){const t=v.slice(1).trim();if(map.has(t))v='# '+map.get(t);else if(t)unknown.add(t)}else if(/^(['"])[^\\\n]*\1$/.test(v)&&!v.startsWith('"""')&&!v.startsWith("\x27\x27\x27")){const t=v.slice(1,-1);if(map.has(t)&&!map.get(t).includes(v[0])&&!map.get(t).includes('\\'))v=v[0]+map.get(t)+v[0];else if(t)unknown.add(t)}}out+=v;pos=m.index+m[0].length;}return {code:out+code.slice(pos),message:'Переведено имён: '+planned.size+'. '+(unknown.size?'Не переведено: '+[...unknown].join(', ')+'. Добавьте слова в словарь.':'Все распознанные собственные имена обработаны.')+' Внешние имена и атрибуты сохранены. Проверьте результат перед запуском.'};
 }
 window.ПереводКода = переводКода;
-const перевестиКод=async()=>{const btn=$('перевести');btn.disabled=true;try{
-const перевод=переводКода($('вводкода').value,$('исходный').value,$('целевой').value,$('тексттоже').checked);
-result=перевод.code;
-const вывод=$('переводрез');
-if(window.ПодсветитьPython) window.ПодсветитьPython(result,вывод);
-else render(result,вывод);
-вывод.hidden=!result;
-$('подсказка-перевода').hidden=Boolean(result);
-$('состояниеперевода').textContent=перевод.message;
-}catch(e){$('состояниеперевода').textContent='Ошибка: '+e.message}finally{btn.disabled=false}};
-$('обратно').onclick=()=>{if(!result)return;$('вводкода').value=result;const s=$('исходный').value;$('исходный').value=$('целевой').value;$('целевой').value=s;$('исходный').dispatchEvent(new Event('change', { bubbles: true }));};
+let результатПеревода = null;
+function показатьПеревод(перевод) {
+  результатПеревода = перевод;
+  result = перевод.code;
+  const вывод = $('переводрез');
+  if (window.ПодсветитьPython) window.ПодсветитьPython(result, вывод);
+  else render(result, вывод);
+  вывод.hidden = !result;
+  $('подсказка-перевода').hidden = Boolean(result);
+  $('состояниеперевода').textContent = перевод.message;
+}
+window.ВосстановитьПереводКода = показатьПеревод;
+const перевестиКод = async () => {
+  const btn = $('перевести');
+  btn.disabled = true;
+  try {
+    const source = $('исходный').value;
+    const target = $('целевой').value;
+    const перевод = {
+      ...переводКода($('вводкода').value, source, target, $('тексттоже').checked),
+      source, target, date: Date.now(),
+    };
+    показатьПеревод(перевод);
+    window.dispatchEvent(new CustomEvent('raaiprosystem:перевод', { detail: перевод }));
+  } catch (e) {
+    $('состояниеперевода').textContent = 'Ошибка: ' + e.message;
+  } finally { btn.disabled = false; }
+};
+$('обратно').onclick = () => {
+  if (!result) return;
+  $('вводкода').value = result;
+  $('исходный').value = результатПеревода.target;
+  $('целевой').value = результатПеревода.source;
+  $('исходный').dispatchEvent(new Event('change', { bubbles: true }));
+};
 $('копировать').onclick=async()=>{try{await navigator.clipboard.writeText(result);$('состояниеперевода').textContent='Результат скопирован.'}catch{$('состояниеперевода').textContent='Выделите и скопируйте результат вручную.'}};
 
 const учебные=`def|объявить функцию|定义函数|дэф|dìngyì hánshù
@@ -291,8 +316,10 @@ const полеИсходника = $('вводкода');
 const цветИсходника = $('цвет-исходника');
 const панельИсходника = $('панель-исходника');
 const разворот = $('развернуть-исходник');
-const проверитьИсходник = window.УстановитьПроверкуPython?.({field:полеИсходника,overlay:цветИсходника,panel:панельИсходника,dictionary:словарьДляКода,speak:произнестиТермин,sync:прокруткаИсходника});
+const редактор = window.РедакторPython?.mount(полеИсходника, цветИсходника, записи);
+const проверитьИсходник = window.УстановитьПроверкуPython?.({field:полеИсходника,overlay:цветИсходника,panel:панельИсходника,dictionary:словарьДляКода,speak:произнестиТермин,sync:прокруткаИсходника,editor:редактор});
 function прокруткаИсходника() {
+  if (редактор) return;
   цветИсходника.scrollTop = полеИсходника.scrollTop;
   цветИсходника.scrollLeft = полеИсходника.scrollLeft;
 }
@@ -302,6 +329,7 @@ function обновитьИсходник() {
   прокруткаИсходника();
 }
 function размерИсходника() {
+  if (редактор) return;
   цветИсходника.style.width = полеИсходника.clientWidth + 'px';
   цветИсходника.style.height = полеИсходника.clientHeight + 'px';
   прокруткаИсходника();

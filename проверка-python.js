@@ -39,6 +39,13 @@
     const line = code.slice(start, end);
     const body = line.split('#')[0].trimEnd();
     const corrections = [];
+    const previous = code.slice(0, Math.max(0, start - 1)).split('\n').reverse()
+      .find(row => row.trim() && !row.trimStart().startsWith('#'));
+    const block = /^([ ]*)(?:async\s+)?(?:def|class|if|elif|else|for|while|try|except|finally|with|match|case)\b[^#]*:\s*(?:#.*)?$/u.exec(previous || '');
+    const leading = /^[ ]*/u.exec(line)[0];
+    if (start && block && /^\S/u.test(line.slice(leading.length)) && leading.length <= block[1].length) {
+      corrections.push({ from: start, to: start + leading.length, value: block[1] + '    ', kind: 'indent' });
+    }
     if (/^\s*(?:async\s+)?(?:def|class|if|elif|else|for|while|try|except|finally|with|match|case)\b/u.test(body) && !body.endsWith(':')) {
       corrections.push({ from: start + body.length, to: start + body.length, value: ':' });
     }
@@ -136,7 +143,11 @@
       const word = derived.find(item => item.from <= at && at < item.to);
       const from = word?.from ?? (at === end && at > start ? at - 1 : at);
       const to = word?.to ?? Math.max(from + 1, error.to, fix?.to || 0);
-      diagnostics.push({ from, to: Math.min(code.length, to), word: word?.text || '', fix, message: fix ? (fix.from === fix.to ? 'Пропущен знак «' + fix.value + '».' : 'Здесь ожидается «' + fix.value + '».') : 'В этой строке нарушен синтаксис Python. Проверьте выражение, отступ или закрывающий знак.' });
+      const message = fix?.kind === 'indent'
+        ? 'После строки с двоеточием начинается блок. Перед первой командой должно быть пробелов: ' + fix.value.length + ' (на четыре больше, чем перед заголовком).'
+        : fix ? (fix.from === fix.to ? 'Пропущен знак «' + fix.value + '».' : 'Здесь ожидается «' + fix.value + '».')
+          : 'Проверьте выражение, закрывающий знак и отступ. Команды одного блока выравниваются, а вложенный блок обычно сдвигается на четыре пробела.';
+      diagnostics.push({ from, to: Math.min(code.length, to), word: word?.text || '', fix, message });
       if (diagnostics.length >= 30) break;
     }
     if (!errors.length && declarations.size < 350) {
@@ -193,7 +204,8 @@
     target.replaceChildren(fragment);
   }
 
-  function mount({ field, overlay, panel, dictionary, speak, sync }) {
+  function mount({ field, overlay, panel, dictionary, speak, sync, editor }) {
+    if (!window.RaaiPython?.parser) return;
     const list = panel.querySelector('[data-python-errors]');
     const summary = panel.querySelector('[data-python-status]');
     const card = panel.querySelector('[data-python-word]');
@@ -226,15 +238,16 @@
       card.replaceChildren();
       const heading = document.createElement('strong');
       heading.textContent = word || 'Проверка синтаксиса';
-      card.append(heading, button('Закрыть', () => { card.hidden = true; field.focus(); }));
+      card.append(heading, button('Закрыть', () => { card.hidden = true; if (editor) editor.focus(); else field.focus(); }));
       if (diagnostic) {
         const message = document.createElement('p');
         message.textContent = diagnostic.message;
         card.append(message);
         if (diagnostic.fix) {
           const { from, to, value } = diagnostic.fix;
-          card.append(button('Исправить · ' + value, () => {
+          card.append(button(diagnostic.fix.kind === 'indent' ? 'Исправить отступ' : 'Исправить · ' + value, () => {
             if (field.value !== code) return;
+            if (editor) { editor.replace(from, to, value); return; }
             field.setRangeText(value, from, to, 'end');
             field.focus();
             field.dispatchEvent(new Event('input', { bubbles: true }));
@@ -256,31 +269,41 @@
       let errorIndex = 0;
       const errors = diagnostics.slice().sort((a, b) => a.from - b.from);
       const fragment = document.createDocumentFragment();
+      const decorations = [];
       for (let i = 0; i + 1 < positions.length; i++) {
         const from = positions[i], to = positions[i + 1];
         while (wordIndex < words.length && words[wordIndex].to <= from) wordIndex++;
         while (errorIndex < errors.length && errors[errorIndex].to <= from) errorIndex++;
         const word = words[wordIndex]?.from <= from ? words[wordIndex] : null;
         const error = errors[errorIndex]?.from <= from ? errors[errorIndex] : null;
-        const part = code.slice(from, to);
-        if (!word && !error) { fragment.append(part); continue; }
-        const span = document.createElement('span');
+        const classes = [];
         const color = word && pythonColor(word, declarations);
-        if (color) span.classList.add(color);
-        if (error) span.classList.add(error.hint ? 'python-опечатка' : 'python-ошибка');
+        if (color) classes.push(color);
+        if (error) classes.push(error.hint ? 'python-опечатка' : 'python-ошибка');
+        if (editor) {
+          if (classes.length) decorations.push({ from, to, classes: classes.join(' ') });
+          continue;
+        }
+        const part = code.slice(from, to);
+        if (!classes.length) { fragment.append(part); continue; }
+        const span = document.createElement('span');
+        span.className = classes.join(' ');
         span.textContent = part;
         fragment.append(span);
       }
-      overlay.replaceChildren(fragment, '\n');
+      if (editor) editor.colors(decorations);
+      else overlay.replaceChildren(fragment, '\n');
     }
     function refresh() {
+      editor?.sync();
       const code = field.value;
       if (version === code) { sync(); return; }
       version = code;
       card.hidden = true;
       if (code.length > 100000) {
         snapshot = { words: [], diagnostics: [], declarations: new Set() };
-        overlay.textContent = code + '\n';
+        if (editor) editor.colors([]);
+        else overlay.textContent = code + '\n';
         summary.textContent = 'Интерактивная проверка доступна для кода до 100 000 символов.';
         list.replaceChildren();
         sync();
@@ -293,7 +316,10 @@
       summary.textContent = count ? 'Синтаксис · ошибки: ' + count : diagnostics.length ? 'Возможные опечатки: ' + diagnostics.length : 'Синтаксис · ошибок не найдено';
       list.replaceChildren(...diagnostics.map(item => {
         const line = code.slice(0, item.from).split('\n').length;
-        return button('Строка ' + line + (item.word ? ' · ' + item.word : ''), () => open(item.word, item, true));
+        return button('Строка ' + line + (item.word ? ' · ' + item.word : ''), () => {
+          if (editor) editor.focus(item.from);
+          open(item.word, item, !editor);
+        });
       }));
       sync();
     }
@@ -304,6 +330,7 @@
         || snapshot.words.find(item => !item.operator && item.to === index);
       if (error || word) open(error?.word || word?.text, error, moveFocus);
     }
+    if (editor) { editor.inspect(inspect); return refresh; }
     visual.addEventListener('click', event => {
       if (event.target !== field || field.selectionStart !== field.selectionEnd) return;
       if (snapshot.diagnostics.length || snapshot.words.length) inspect(field.selectionStart, false);
