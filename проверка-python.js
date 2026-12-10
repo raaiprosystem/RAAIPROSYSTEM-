@@ -66,10 +66,13 @@
     return confirmed.length === 1 ? confirmed[0] : null;
   }
 
+  const operatorNodes = new Set(['AssignOp', 'UpdateOp', 'ArithOp', 'BitOp', 'CompareOp', 'LogicOp', '@', '*', '**']);
+
   function analyze(code, parser, check = true) {
     const tree = parser.parse(code);
     const errors = check ? grammarErrors(tree) : [];
     const words = [];
+    const syntax = [];
     const hidden = [];
     const declarations = new Set();
     const functions = new Set();
@@ -78,6 +81,11 @@
       if (['String', 'FormatString', 'Comment'].includes(ref.name)) {
         hidden.push({ from: ref.from, to: ref.to, format: ref.name === 'FormatString' });
         if (ref.name !== 'FormatString') return false;
+      }
+      const operator = operatorNodes.has(ref.name);
+      if (operator || ref.name === 'match' || ref.name === 'case') {
+        syntax.push({ from: ref.from, to: ref.to, text: code.slice(ref.from, ref.to), operator, syntax: true });
+        return false;
       }
       if (ref.name !== 'VariableName' && ref.name !== 'PropertyName') return;
       const text = code.slice(ref.from, ref.to);
@@ -99,8 +107,11 @@
     const ranges = new Map(words.map(word => [word.from, word]));
     const derived = [];
     let ignore = 0;
+    let nextSyntax = 0;
     for (const match of code.matchAll(/[\p{ID_Start}_][\p{ID_Continue}]*/gu)) {
       while (hidden[ignore]?.to <= match.index) ignore++;
+      while (syntax[nextSyntax]?.to <= match.index) nextSyntax++;
+      if (syntax[nextSyntax]?.from <= match.index) continue;
       const parsed = ranges.get(match.index);
       const inside = hidden[ignore]?.from <= match.index && hidden[ignore]?.to > match.index;
       if (parsed) derived.push(parsed);
@@ -109,6 +120,8 @@
       });
     }
     for (const word of derived) if (!word.property && functions.has(word.text.normalize('NFKC'))) word.functionName = true;
+    for (const token of syntax) derived.push(token);
+    derived.sort((left, right) => left.from - right.from);
     const diagnostics = [];
     if (!check) return { words: derived, diagnostics, declarations };
     const diagnosedLines = new Set();
@@ -149,6 +162,7 @@
 
 
   function pythonColor(word, declarations) {
+    if (word.syntax) return 'py';
     if (word.imported) return 'цвет-кода-import';
     if (word.fixed && !declarations.has(word.text.normalize('NFKC'))) return 'py';
     if (word.functionName) return 'цвет-кода-function';
@@ -286,8 +300,8 @@
     function inspect(index, moveFocus) {
       const error = snapshot.diagnostics.find(item => item.from <= index && index < item.to)
         || snapshot.diagnostics.find(item => item.to === index);
-      const word = snapshot.words.find(item => item.from <= index && index < item.to)
-        || snapshot.words.find(item => item.to === index);
+      const word = snapshot.words.find(item => !item.operator && item.from <= index && index < item.to)
+        || snapshot.words.find(item => !item.operator && item.to === index);
       if (error || word) open(error?.word || word?.text, error, moveFocus);
     }
     visual.addEventListener('click', event => {
@@ -303,7 +317,7 @@
   window.ПодсветитьPython = paintPython;
   window.ЦветаСтрокPython = function(code) {
     const parser = window.RaaiPython?.parser;
-    if (!parser || code.length > 100000) return null;
+    if (!parser) return null;
     const { words, declarations } = analyze(code, parser, false);
     const rows = new Map();
     let line = 0;

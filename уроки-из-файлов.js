@@ -328,7 +328,9 @@
         if (!text.startsWith('/*')) break;
         continue;
       }
-      let color = '';
+      const languageToken = token.groups.name && keywords.has(text) && tokens[i - 1]?.[0] !== '.';
+      const operator = token.groups.other && /[=<>!+*\/%&|^~?:-]/u.test(text);
+      let color = languageToken || operator ? 'syntax' : '';
       if (text === ';') inImport = false;
       if (!python && text === 'require' && tokens[i + 1]?.[0] === '(') afterRequire = true;
       if (token.groups.literal && (inImport || afterRequire)) {
@@ -342,7 +344,7 @@
       }
       if (color) {
         const part = document.createElement('span');
-        part.className = 'цвет-кода-' + color;
+        part.className = color === 'syntax' ? 'py' : 'цвет-кода-' + color;
         part.textContent = text;
         row.append(part);
       } else {
