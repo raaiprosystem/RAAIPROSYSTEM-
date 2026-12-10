@@ -1,0 +1,391 @@
+(() => {
+  const panel = document.getElementById('уроки-из-файлов');
+  const input = panel.querySelector('input');
+  const status = panel.querySelector('[role=status]');
+  const workspace = panel.querySelector('[data-workspace]');
+  const files = panel.querySelector('[data-files]');
+  const jump = panel.querySelector('[data-jump]');
+  const title = panel.querySelector('h3');
+  const explanation = panel.querySelector('[data-explanation]');
+  const source = panel.querySelector('code');
+  const question = panel.querySelector('[data-question]');
+  const choices = panel.querySelector('[data-choices]');
+  const feedback = panel.querySelector('[data-feedback]');
+  const previous = panel.querySelector('[data-previous]');
+  const next = panel.querySelector('[data-next]');
+  const languages = new Set(['py', 'js', 'mjs', 'cjs', 'jsx', 'ts', 'mts', 'cts', 'tsx', 'json']);
+  const ignored = /(^|\/)(?:\.git|__MACOSX|node_modules|\.venv|__pycache__|dist|build)(?:\/|$)/;
+  const maxFile = 512 * 1024;
+  const maxTotal = 6 * 1024 * 1024;
+  const maxArchive = 20 * 1024 * 1024;
+  const maxFiles = 100;
+  const utf8 = new TextDecoder('utf-8', { fatal: true });
+  const extension = name => name.split('.').at(-1).toLowerCase();
+  const supported = name => !ignored.test(name) && languages.has(extension(name));
+  const filename = name => name.split('/').at(-1);
+  const number = value => String(value);
+  let project = [];
+  let fileIndex = 0;
+  let stepIndex = 0;
+  let loadId = 0;
+
+  async function unpack(file, add, skip) {
+    if (file.size > maxArchive) throw Error('ZIP больше 20 МБ');
+    const buffer = await file.arrayBuffer();
+    const view = new DataView(buffer);
+    const u16 = at => view.getUint16(at, true);
+    const u32 = at => view.getUint32(at, true);
+    let end = buffer.byteLength - 22;
+    const floor = Math.max(0, end - 65535);
+    while (end >= floor && (u32(end) !== 0x06054b50 || end + 22 + u16(end + 20) !== buffer.byteLength)) end--;
+    if (end < floor || u16(end + 4) || u16(end + 6) || u16(end + 10) === 65535) {
+      throw Error('нужен обычный ZIP-архив без разделения на части');
+    }
+    const count = u16(end + 10);
+    const directory = u32(end + 16);
+    const limit = directory + u32(end + 12);
+    if (limit > end) throw Error('повреждён каталог ZIP');
+    let offset = directory;
+    for (let index = 0; index < count; index++) {
+      if (offset + 46 > limit || u32(offset) !== 0x02014b50) throw Error('повреждён каталог ZIP');
+      const flags = u16(offset + 8);
+      const method = u16(offset + 10);
+      const packed = u32(offset + 20);
+      const size = u32(offset + 24);
+      const nameLength = u16(offset + 28);
+      const local = u32(offset + 42);
+      const entry = offset;
+      offset += 46 + nameLength + u16(entry + 30) + u16(entry + 32);
+      if (offset > limit) throw Error('повреждён каталог ZIP');
+      const name = new TextDecoder().decode(new Uint8Array(buffer, entry + 46, nameLength)).replaceAll('\\', '/');
+      if (!supported(name)) continue;
+      if ((flags & 1) || ![0, 8].includes(method)) {
+        skip(name, 'шифрование или неподдерживаемое сжатие');
+        continue;
+      }
+      await add(name, size, async () => {
+        if (local + 30 > directory || u32(local) !== 0x04034b50) throw Error('повреждён заголовок файла');
+        const start = local + 30 + u16(local + 26) + u16(local + 28);
+        if (start + packed > directory) throw Error('повреждён файл в ZIP');
+        const bytes = new Uint8Array(buffer, start, packed);
+        if (method === 0) {
+          if (packed !== size) throw Error('неверный размер файла');
+          return utf8.decode(bytes);
+        }
+        if (!('DecompressionStream' in window)) throw Error('браузер не распаковывает ZIP, выберите отдельные файлы');
+        const reader = new Blob([bytes]).stream().pipeThrough(new DecompressionStream('deflate-raw')).getReader();
+        const result = new Uint8Array(size);
+        let cursor = 0;
+        try {
+          while (true) {
+            const { done, value } = await reader.read();
+            if (done) break;
+            if (cursor + value.length > size) throw Error('неверный размер файла');
+            result.set(value, cursor);
+            cursor += value.length;
+          }
+          if (cursor !== size) throw Error('неверный размер файла');
+          return utf8.decode(result);
+        } finally {
+          await reader.cancel();
+        }
+      });
+    }
+  }
+
+  const concept = {
+    import: ['Зависимости', 'Импорт даёт этому файлу доступ к коду из другого модуля.', 'Что делает эта строка?', ['Подключает зависимость', 'Возвращает результат функции', 'Объявляет условие']],
+    class: ['Класс', 'Класс объединяет данные и методы. Найдите методы внутри этого блока и посмотрите, какие данные они используют.', 'Что объявлено здесь?', ['Класс', 'Цикл', 'Импорт']],
+    function: ['Функция', 'Заголовок задаёт имя и параметры. Дальше посмотрите вызовы и return в её теле, чтобы проследить, что она принимает и возвращает.', 'Что задаёт объявление?', ['Функцию', 'Зависимость', 'Условие']],
+    condition: ['Условие', 'Вычисляется выражение в условии. От его значения зависит, какая ветка будет выполнена.', 'Что определяет условие?', ['Будет ли выполнена ветка', 'Имя импортируемого файла', 'Количество параметров функции']],
+    loop: ['Повторение', 'Цикл повторяет действия из своего тела. Посмотрите, по чему он проходит или какое условие проверяет.', 'Зачем здесь цикл?', ['Чтобы повторить действия', 'Чтобы объявить класс', 'Чтобы подключить модуль']],
+    result: ['Возвращаемое значение', 'return завершает текущий вызов и отдаёт указанное значение вызывающему коду.', 'Куда попадёт значение после return?', ['В вызывающий код', 'В список импортов', 'В комментарий']],
+    export: ['Экспорт', 'Этот файл отдаёт другим модулям часть своего кода. Сопоставьте экспорт с импортами в других файлах проекта.', 'Кому доступен экспорт?', ['Модулям, которые его подключают', 'Только комментарию рядом', 'Только циклу в этой строке']],
+    entry: ['Точка входа Python', 'Блок __main__ отрабатывает при прямом запуске файла. Посмотрите, какой вызов стоит первым внутри блока.', 'Когда срабатывает этот блок?', ['При прямом запуске файла', 'При любом импорте', 'Когда читают комментарий']],
+    call: ['Вызов', 'Скобки содержат аргументы вызова. Найдите объявление по имени и сопоставьте аргументы с его параметрами.', 'Что передаётся при вызове?', ['Аргументы', 'Имена всех модулей проекта', 'Комментарии']],
+    value: ['Присваивание', 'Выражение справа вычисляется, и результат связывается с именем слева. Проследите, где это имя читается дальше.', 'С какой стороны находится присваиваемое выражение?', ['Справа', 'Слева', 'Оно всегда на следующей строке']],
+  };
+  const names = '[\\p{L}_$][\\p{L}\\p{M}\\p{N}_$]*';
+  const patterns = [
+    ['entry', /^if\s+__name__\s*==\s*['"]__main__['"]\s*:/u],
+    ['import', /^(?:import\b|from\s+[\w.]+\s+import\b|(?:const|let|var)\b.+\brequire\s*\()/u],
+    ['class', new RegExp('^(?:(?:export|default|abstract)\\s+)*class\\s+(' + names + ')', 'u')],
+    ['function', new RegExp('^(?:(?:export|default|async|declare)\\s+)*(?:def|function\\s*\\*?)\\s*(' + names + ')\\s*(?:<[^>]*>\\s*)?\\(', 'u')],
+    ['function', new RegExp('^(?:export\\s+)?(?:const|let|var)\\s+(' + names + ')(?:\\s*:[^=]+)?\\s*=\\s*(?:async\\s+)?(?:\\([^)]*\\)|' + names + ')\\s*(?::[^=]+)?\\s*=>', 'u')],
+    ['export', /^(?:export\b|module\.exports\b|exports\.)/u],
+    ['condition', /^(?:if|elif|else\s+if|switch)\b/u],
+    ['loop', /^(?:for|while)\b/u],
+    ['result', /^return(?:\s|;|$)/u],
+    ['value', new RegExp('^(?:(?:const|let|var)\\s+)?(' + names + ')(?:\\s*:[^=]+)?\\s*=(?!=|>)', 'u')],
+    ['call', new RegExp('^(?:await\\s+)?(' + names + '(?:\\.' + names + ')*)\\s*\\(', 'u')],
+  ];
+  const priority = ['entry', 'import', 'export', 'class', 'function', 'condition', 'loop', 'result', 'call', 'value'];
+
+  function redactComments(line, state, python) {
+    let snippet = '';
+    for (let i = 0; i < line.length; i++) {
+      const current = line[i];
+      if (state.quote) {
+        if (current === '\\' && state.quote !== '*/') { snippet += line.slice(i, i + 2); i++; continue; }
+        if (line.startsWith(state.quote, i)) {
+          i += state.quote.length - 1;
+          state.quote = '';
+          snippet += current;
+        } else {
+          snippet += state.quote === '*/' ? ' ' : current;
+        }
+        continue;
+      }
+      if (python && current === '#' || !python && line.startsWith('//', i)) break;
+      if (!python && line.startsWith('/*', i)) { state.quote = '*/'; i++; snippet += ' '; continue; }
+      if (python && (line.startsWith("'''", i) || line.startsWith('"""', i))) {
+        state.quote = line.slice(i, i + 3);
+        snippet += state.quote;
+        i += 2;
+        continue;
+      }
+      if (current === "'" || current === '"' || !python && current === '\x60') state.quote = current;
+      snippet += current;
+    }
+    if (state.quote === "'" || state.quote === '"') state.quote = '';
+    return snippet.trim();
+  }
+
+  function buildFile(name, text) {
+    const lines = text.split(/\r\n?|\n/);
+    const steps = [];
+    const ext = extension(name);
+    if (ext === 'json') {
+      let data;
+      try { data = JSON.parse(text); } catch { data = null; }
+      if (data && typeof data === 'object' && !Array.isArray(data)) {
+        const meanings = {
+          main: 'Поле main указывает основной модуль пакета.',
+          module: 'Поле module обычно указывает модульную сборку пакета.',
+          exports: 'Поле exports задаёт доступные извне точки входа пакета.',
+          scripts: 'Поле scripts перечисляет команды, которые можно запускать через менеджер пакетов.',
+          dependencies: 'Поле dependencies перечисляет пакеты, необходимые во время работы.',
+          devDependencies: 'Поле devDependencies перечисляет зависимости разработки и сборки.',
+          hooks: 'Поле hooks настраивает обработчики или команды для событий плагина.',
+          mcpServers: 'Поле mcpServers перечисляет подключаемые MCP-серверы и параметры их запуска.',
+        };
+        for (const [key, value] of Object.entries(data).slice(0, 40)) {
+          const line = lines.findIndex(row => row.includes(JSON.stringify(key) + ':') || row.includes(JSON.stringify(key) + ' :'));
+          const detail = value && typeof value === 'object' ? Object.keys(value).slice(0, 8).join(', ') : JSON.stringify(value);
+          steps.push({ title: key, line: Math.max(0, line), explanation: (meanings[key] || 'Поле конфигурации ' + key + '.') + (detail ? ' В файле указано: ' + detail.slice(0, 220) + '.' : ''), key, value, kind: 'config' });
+        }
+      }
+    } else {
+      const state = { quote: '' };
+      const counts = new Map();
+      for (const [line, raw] of lines.entries()) {
+        const insideLiteral = state.quote && state.quote !== '*/';
+        const snippet = redactComments(raw, state, ext === 'py');
+        if (insideLiteral || !snippet) continue;
+        const candidate = patterns.find(([, pattern]) => pattern.test(snippet));
+        if (!candidate) continue;
+        let [kind, pattern] = candidate;
+        const match = snippet.match(pattern);
+        if (kind === 'call' && ext !== 'py' && /\)\s*(?::[^{}]+)?\s*\{\s*$/.test(snippet)) kind = 'function';
+        const used = counts.get(kind) || 0;
+        if (used >= 18) continue;
+        counts.set(kind, used + 1);
+        const [label, explanation, question, answers] = concept[kind];
+        steps.push({ kind, label, title: label + (match[1] ? ' · ' + match[1] : ''), line, explanation, question, answers, name: match[1], snippet });
+      }
+      steps.sort((a, b) => priority.indexOf(a.kind) - priority.indexOf(b.kind) || a.line - b.line);
+    }
+    if (!steps.length) {
+      steps.push({ title: 'Чтение файла', line: 0, explanation: 'Разбор не распознал здесь знакомых конструкций. Выберите строку в поле «К строке», чтобы прочитать нужный фрагмент.' });
+    }
+    return { name, lines, steps };
+  }
+
+  function findModule(current, specifier) {
+    if (!specifier) return null;
+    const python = extension(current.name) === 'py';
+    if (!python && !specifier.startsWith('.')) return null;
+    const folder = current.name.split('/').slice(0, -1);
+    const parts = python ? specifier.replace(/^\.+/, '').split('.') : specifier.split('/');
+    const relative = specifier.startsWith('.');
+    const path = relative ? folder.slice() : [];
+    if (python && relative) path.splice(Math.max(0, path.length - (specifier.match(/^\.+/)[0].length - 1)));
+    for (const part of parts) {
+      if (part === '..') path.pop();
+      else if (part && part !== '.') path.push(part);
+    }
+    const stem = path.join('/');
+    if (!stem) return null;
+    const candidates = project.filter(item => {
+      const stripped = item.name.replace(/\.[^.\/]+$/, '');
+      const suffixes = [stem, stem + '/index', stem + '/__init__'];
+      if (item.name === stem || suffixes.includes(stripped)) return true;
+      if (!python || relative) return false;
+      return suffixes.some(suffix => stripped.endsWith('/' + suffix));
+    });
+    return candidates.length === 1 ? candidates[0] : null;
+  }
+
+
+  function describeFunction(file, step) {
+    const header = file.lines[step.line].trim().slice(0, 180);
+    let explanation = 'Заголовок в файле: ' + header + '. ';
+    if (extension(file.name) !== 'py') return explanation + step.explanation;
+    const indent = line => line.match(/^[\t ]*/)[0].replaceAll('\t', '        ').length;
+    const level = indent(file.lines[step.line]);
+    const body = new Set();
+    for (let i = step.line + 1; i < file.lines.length; i++) {
+      const row = file.lines[i].trim();
+      if (!row || row.startsWith('#')) continue;
+      if (indent(file.lines[i]) <= level) break;
+      body.add(i);
+    }
+    const actions = file.steps.filter(item => body.has(item.line) && ['condition', 'loop', 'result', 'call'].includes(item.kind))
+      .sort((a, b) => a.line - b.line).slice(0, 5);
+    if (actions.length) {
+      explanation += 'Действия в теле по порядку строк: ' + actions.map(item => item.label.toLowerCase() + ' (строка ' + (item.line + 1) + ')').join(', ') + '. ';
+    }
+    return explanation + step.explanation;
+  }
+
+  function contextFor(file, step) {
+    if (step.kind === 'import') {
+      const module = extension(file.name) === 'py'
+        ? step.snippet.match(/^(?:from|import)\s+([\p{L}\p{N}_.]+)/u)?.[1]
+        : step.snippet.match(/(?:\bfrom\s*|\brequire\s*\(\s*|^import\s*)['"]([^'"]+)['"]/u)?.[1];
+      if (module) return { text: ' В этой строке подключается ' + module + '.', target: findModule(file, module) };
+    }
+    if (step.kind === 'config' && ['main', 'module'].includes(step.key) && typeof step.value === 'string') {
+      const relative = step.value.startsWith('.') ? step.value : './' + step.value;
+      return { text: '', target: findModule(file, relative) };
+    }
+    if (step.kind === 'call' && step.name && !step.name.includes('.')) {
+      const declaration = file.steps.find(item => item.kind === 'function' && item.name === step.name && /^\s*(?:(?:export|default|async)\s+)*(?:def|function|const|let|var)\b/.test(file.lines[item.line]));
+      if (declaration) return { text: ' В этом файле есть объявление с тем же именем.', target: file, step: declaration };
+    }
+    return { text: '' };
+  }
+
+  function showSource(file, index, rangeStart = Math.max(0, index - 2)) {
+    const end = Math.min(file.lines.length, index + 7);
+    source.replaceChildren();
+    for (let i = rangeStart; i < end; i++) {
+      const row = document.createElement(i === index ? 'mark' : 'span');
+      row.textContent = number(i + 1).padStart(4, ' ') + '  ' + file.lines[i].slice(0, 1200);
+      if (i !== rangeStart) source.append('\n');
+      source.append(row);
+    }
+    jump.value = number(index + 1);
+  }
+
+  function render() {
+    const file = project[fileIndex];
+    const step = file.steps[stepIndex];
+    files.value = number(fileIndex);
+    jump.max = number(file.lines.length);
+    title.textContent = (stepIndex + 1) + ' / ' + file.steps.length + ' · ' + step.title;
+    const context = contextFor(file, step);
+    explanation.textContent = (step.kind === 'function' ? describeFunction(file, step) : step.explanation) + context.text;
+    if (context.target) {
+      const link = document.createElement('button');
+      link.type = 'button';
+      link.textContent = context.step ? 'К объявлению · строка ' + (context.step.line + 1) : 'Открыть ' + context.target.name;
+      link.onclick = () => {
+        fileIndex = project.indexOf(context.target);
+        stepIndex = context.step ? context.target.steps.indexOf(context.step) : 0;
+        render();
+        title.focus();
+      };
+      explanation.append(' ', link);
+    }
+    showSource(file, step.line);
+    question.textContent = step.question || '';
+    choices.replaceChildren();
+    feedback.textContent = '';
+    for (let i = 0; i < (step.answers?.length || 0); i++) {
+      const answerIndex = (i + stepIndex + 1) % step.answers.length;
+      const button = document.createElement('button');
+      button.type = 'button';
+      button.textContent = step.answers[answerIndex];
+      button.onclick = () => {
+        feedback.textContent = answerIndex === 0 ? 'Верно. ' + step.explanation : 'Посмотрите на выделенную строку и попробуйте ещё раз.';
+      };
+      choices.append(button);
+    }
+    previous.disabled = fileIndex === 0 && stepIndex === 0;
+    next.disabled = fileIndex === project.length - 1 && stepIndex === file.steps.length - 1;
+  }
+
+  function move(direction) {
+    const newStep = stepIndex + direction;
+    if (newStep >= 0 && newStep < project[fileIndex].steps.length) {
+      stepIndex = newStep;
+    } else {
+      fileIndex += direction;
+      stepIndex = direction > 0 ? 0 : project[fileIndex].steps.length - 1;
+    }
+    render();
+    title.focus();
+  }
+
+  input.addEventListener('change', async () => {
+    const selected = [...input.files];
+    if (!selected.length) return;
+    input.value = '';
+    const request = ++loadId;
+    status.textContent = 'Разбираю файлы…';
+    const loaded = [];
+    const skipped = [];
+    let total = 0;
+    const skip = (name, reason) => skipped.push(filename(name) + ' — ' + reason);
+    async function add(name, size, read) {
+      if (request !== loadId) return;
+      if (size > maxFile || total + size > maxTotal || loaded.length >= maxFiles) {
+        skip(name, 'превышен лимит загрузки');
+        return;
+      }
+      try {
+        const text = await read();
+        if (text.includes('\0')) throw Error('двоичный файл');
+        const file = buildFile(name, text);
+        loaded.push(file);
+        total += size;
+      } catch (error) {
+        skip(name, error instanceof TypeError ? 'нужен текст в UTF-8' : error.message);
+      }
+    }
+    for (const file of selected) {
+      if (request !== loadId) return;
+      if (extension(file.name) === 'zip') {
+        try { await unpack(file, add, skip); }
+        catch (error) { skip(file.name, error.message || 'не удалось прочитать ZIP'); }
+      } else if (supported(file.name)) {
+        await add(file.name, file.size, async () => utf8.decode(await file.arrayBuffer()));
+      } else {
+        skip(file.name, 'формат не поддерживается');
+      }
+    }
+    if (request !== loadId) return;
+    const warnings = skipped.length ? ' Пропущено: ' + skipped.length + '. ' + skipped.slice(0, 3).join('; ') + '.' : '';
+    if (!loaded.length) {
+      status.textContent = 'В выбранных файлах нет кода, который можно открыть.' + warnings;
+      return;
+    }
+    const entryPriority = file => /^(?:package|plugin|manifest|hooks)\.json$/i.test(filename(file.name)) ? 0
+      : /^(?:__main__|main|index|plugin|extension)\./i.test(filename(file.name)) ? 1 : 2;
+    project = loaded.sort((a, b) => entryPriority(a) - entryPriority(b) || a.name.localeCompare(b.name));
+    files.replaceChildren(...project.map((file, index) => new Option(file.name, number(index))));
+    fileIndex = 0;
+    stepIndex = 0;
+    workspace.hidden = false;
+    render();
+    status.textContent = 'Файлов в разборе: ' + project.length + '.' + warnings;
+  });
+  files.onchange = () => { fileIndex = Number(files.value); stepIndex = 0; render(); };
+  jump.onchange = () => {
+    if (!jump.validity.valid || !jump.value) return;
+    showSource(project[fileIndex], Number(jump.value) - 1);
+  };
+  previous.onclick = () => move(-1);
+  next.onclick = () => move(1);
+})();

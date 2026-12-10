@@ -172,3 +172,26 @@ body.экран-исходника { overflow: hidden; }
   .слои-исходника #цвет-исходника { visibility: hidden; }
   .слои-исходника #вводкода { color: CanvasText; caret-color: auto; }
 }
+
+#уроки-из-файлов input[type="file"],
+#уроки-из-файлов select {
+  max-width: 100%;
+  min-width: 0;
+}
+#уроки-из-файлов input[type="file"] {
+  display: block;
+  box-sizing: border-box;
+  width: 100%;
+  margin-top: 6px;
+}
+#уроки-из-файлов input[type="number"] { width: 5rem; }
+#уроки-из-файлов mark {
+  color: inherit;
+  background: #355e6a;
+  border-radius: 3px;
+  box-shadow: inset 3px 0 #b8ff6d;
+}
+#уроки-из-файлов [data-explanation] button {
+  max-width: 100%;
+  overflow-wrap: anywhere;
+}
