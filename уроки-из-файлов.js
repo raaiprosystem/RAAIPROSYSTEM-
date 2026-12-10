@@ -8,6 +8,9 @@
   const title = panel.querySelector('h3');
   const explanation = panel.querySelector('[data-explanation]');
   const source = panel.querySelector('code');
+  const diagnosticsPanel = panel.querySelector('[data-lesson-diagnostics]');
+  const diagnosticsSummary = diagnosticsPanel.querySelector('summary');
+  const diagnosticsItems = diagnosticsPanel.querySelector('ul');
   const glossary = panel.querySelector('[data-glossary]');
   const glossaryItems = glossary.querySelector('ul');
   const glossaryStatus = glossary.querySelector('p');
@@ -282,7 +285,7 @@
 
   function colorLine(row, file, index, line) {
     if (extension(file.name) === 'py' && window.ЦветаСтрокPython) {
-      if (file.pythonColors === undefined) file.pythonColors = window.ЦветаСтрокPython(file.lines.join('\n'));
+      if (file.pythonColors === undefined) file.pythonColors = window.ЦветаСтрокPython(file.lines.join('\n'), file.pythonAnalysis);
       if (file.pythonColors) {
         let at = 0;
         for (const part of file.pythonColors.get(index) || []) {
@@ -394,6 +397,33 @@
     showGlossary(words);
   }
 
+  function showDiagnostics(file) {
+    diagnosticsItems.replaceChildren();
+    diagnosticsPanel.hidden = extension(file.name) !== 'py';
+    if (diagnosticsPanel.hidden) return;
+    const analysis = file.pythonAnalysis ??= window.РазобратьPython(file.lines.join('\n'));
+    if (!analysis) {
+      diagnosticsSummary.textContent = 'Проверка Python доступна для исходников до 100 000 символов.';
+      return;
+    }
+    const items = analysis.diagnostics;
+    diagnosticsSummary.textContent = items.length
+      ? 'Диагностика Python · ' + items.length
+      : 'Диагностика Python · замечаний нет';
+    for (const diagnostic of items) {
+      const row = document.createElement('li');
+      const jumpToError = document.createElement('button');
+      jumpToError.type = 'button';
+      jumpToError.textContent = 'Строка ' + diagnostic.line;
+      jumpToError.onclick = () => {
+        showSource(file, diagnostic.line - 1);
+        source.parentElement.focus();
+      };
+      row.append(jumpToError, ' ' + diagnostic.message);
+      diagnosticsItems.append(row);
+    }
+  }
+
   function render() {
     const file = project[fileIndex];
     const step = file.steps[stepIndex];
@@ -422,6 +452,7 @@
       };
       explanation.append(' ', link);
     }
+    showDiagnostics(file);
     showSource(file, step.line);
     question.textContent = step.question || '';
     choices.replaceChildren();
@@ -527,6 +558,7 @@
     if (fileIndex < 0) {
       fileIndex = project.length;
       project.push(buildFile(name, contents));
+      files.replaceChildren(...project.map((file, index) => new Option(file.name, number(index))));
     }
     stepIndex = 0;
     status.textContent = 'Файл из GitHub: ' + name;

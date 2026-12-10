@@ -168,6 +168,16 @@
         if (diagnostics.length >= 30) break;
       }
     }
+    let line = 1;
+    let newline = code.indexOf('\n');
+    diagnostics.sort((left, right) => left.from - right.from);
+    for (const item of diagnostics) {
+      while (newline !== -1 && newline < item.from) {
+        line++;
+        newline = code.indexOf('\n', newline + 1);
+      }
+      item.line = line;
+    }
     return { words: derived, diagnostics, declarations };
   }
 
@@ -179,6 +189,11 @@
     if (word.functionName) return 'цвет-кода-function';
     if (!word.property || declarations.has(word.text.normalize('NFKC'))) return 'own';
     return '';
+  }
+
+  function analyzeSource(code) {
+    const parser = window.RaaiPython?.parser;
+    return parser && code.length <= 100000 ? analyze(code, parser) : null;
   }
 
   function paintPython(code, target) {
@@ -309,13 +324,13 @@
         sync();
         return;
       }
-      snapshot = analyze(code, parser);
+      snapshot = analyzeSource(code);
       draw(code);
       const { diagnostics } = snapshot;
       const count = diagnostics.filter(item => !item.hint).length;
       summary.textContent = count ? 'Синтаксис · ошибки: ' + count : diagnostics.length ? 'Возможные опечатки: ' + diagnostics.length : 'Синтаксис · ошибок не найдено';
       list.replaceChildren(...diagnostics.map(item => {
-        const line = code.slice(0, item.from).split('\n').length;
+        const { line } = item;
         return button('Строка ' + line + (item.word ? ' · ' + item.word : ''), () => {
           if (editor) editor.focus(item.from);
           open(item.word, item, !editor);
@@ -342,10 +357,11 @@
   }
 
   window.ПодсветитьPython = paintPython;
-  window.ЦветаСтрокPython = function(code) {
+  window.РазобратьPython = analyzeSource;
+  window.ЦветаСтрокPython = function(code, snapshot) {
     const parser = window.RaaiPython?.parser;
     if (!parser) return null;
-    const { words, declarations } = analyze(code, parser, false);
+    const { words, declarations } = snapshot || analyze(code, parser, false);
     const rows = new Map();
     let line = 0;
     let start = 0;
