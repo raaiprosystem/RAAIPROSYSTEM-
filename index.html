@@ -6,7 +6,7 @@
 <a href="#обучение" data-раздел="обучение"><span aria-hidden="true">◇</span> Обучение</a>
 </nav>
 <div class="панель языки" aria-label="Исходный язык"><button type="button" data-язык="ru" aria-label="Русский">RU</button><button type="button" data-язык="en" aria-label="Английский">EN</button><button type="button" data-язык="zh" aria-label="Китайский">中文</button></div>
-<div class="экран" id="редактор"><section id="переводчик" class="панель"><h1>Редактор Python</h1><p>Перевод имён между русским, английским и китайским</p><label>Исходный язык <select id="исходный"><option value="ru">Русский</option><option value="en">Английский</option><option value="zh">中文</option></select></label> <label>Перевести на <select id="целевой"><option value="en">Английский</option><option value="zh">中文</option><option value="ru">Русский</option></select></label><div class="кодовая-панель" id="панель-исходника"><div class="имя-файла"><span>main.py</span><button type="button" class="разворот" id="развернуть-исходник" aria-label="Развернуть редактор" aria-pressed="false" title="Развернуть редактор">⛶</button></div><div class="слои-исходника"><pre id="цвет-исходника" aria-hidden="true"></pre><textarea id="вводкода" spellcheck="false" aria-label="Исходный код"></textarea></div></div><p id="хранение-кода" role="status"></p><button class="primary" id="перевести">Перевести код</button><button id="обратно">Результат → исходный код</button><button id="изурока">Код из урока</button><label style="display:block"><input type="checkbox" id="тексттоже"> Переводить простые строки и комментарии (может менять поведение программы)</label><pre id="переводрез" aria-live="polite"></pre><button id="копировать">Копировать результат</button><p id="состояниеперевода" aria-live="polite"></p><small>Автономный расширяемый словарь. Неизвестные слова сохраняются и перечисляются. Имена внешних библиотек, атрибуты и сложные строки требуют ручной проверки. Код не исполняется и не отправляется внешнему сервису этим файлом.</small></section></div><div class="экран" id="словарь"><section class="панель" id="словарныйраздел"><h1>Словарь кода</h1><a id="вернуться-к-коду" href="#редактор" hidden>Вернуться к коду</a><p>Нажмите на слово в результате перевода или уроке, либо найдите его в словаре.</p><input id="поискслова" placeholder="Поиск на любом языке" style="width:100%;padding:12px;font:inherit" aria-label="Поиск слова"><div><button id="словакода">Слова моего кода</button><button id="всеслова">Весь словарь</button></div><div class="словарная-сетка"><div id="списокслов"></div><div id="карточкаслова" aria-live="polite"></div></div><details><summary>Свой словарь: русский | English | 中文</summary><p>По одной тройке на строку. Для новых имён добавьте соответствия здесь.</p><textarea id="свойсловарь" placeholder="проверить_доступ | check_access | 检查访问"></textarea></details></section></div><div class="экран" id="обучение"><section class="панель"><h1>Обучение Python</h1><div id="прогресс"></div><div class="bar"><div id="полоса"></div></div><p><span class="py">Синий — Python</span> · <span class="own">Зелёный — разработчик</span></p></section><section class="панель"><small id="номер"></small><h2 id="тема"></h2><pre id="код" tabindex="-1"></pre><p id="вопрос"></p><div id="варианты"></div><p id="ответ" aria-live="polite"></p><button class="primary" id="далее">Следующий урок</button><button id="озвучить">Произнести термин</button></section><section class="панель"><h2>Пошаговое чтение</h2><p id="шаг"></p><button id="следующая">Следующая строка / действие</button></section><button id="сброс">Сбросить учебный прогресс</button><p><small id="хранение">Прогресс сохраняется локально, если браузер разрешает. Это тренажёр чтения, не исполнитель Python.</small></p></div></main><script>
+<div class="экран" id="редактор"><section id="переводчик" class="панель"><div hidden><select id="исходный"><option value="ru">Русский</option><option value="en">Английский</option><option value="zh">中文</option></select><select id="целевой"><option value="en">Английский</option><option value="zh">中文</option><option value="ru">Русский</option></select></div><div class="кодовая-панель" id="панель-исходника"><div class="имя-файла"><span>main.py</span><button type="button" class="разворот" id="развернуть-исходник" aria-label="Развернуть редактор" aria-pressed="false" title="Развернуть редактор">⛶</button></div><div class="слои-исходника"><pre id="цвет-исходника" aria-hidden="true"></pre><textarea id="вводкода" spellcheck="false" aria-label="Исходный код"></textarea></div></div><p id="хранение-кода" role="status"></p><button class="primary" id="перевести" aria-expanded="false" aria-controls="языки-перевода">Перевести код</button><div id="языки-перевода" role="group" aria-label="Язык результата" hidden></div><button id="обратно">Результат → исходный код</button><button id="изурока">Код из урока</button><label style="display:block"><input type="checkbox" id="тексттоже"> Переводить простые строки и комментарии (может менять поведение программы)</label><pre id="переводрез" aria-live="polite"></pre><button id="копировать">Копировать результат</button><p id="состояниеперевода" aria-live="polite"></p><small>Автономный расширяемый словарь. Неизвестные слова сохраняются и перечисляются. Имена внешних библиотек, атрибуты и сложные строки требуют ручной проверки. Код не исполняется и не отправляется внешнему сервису этим файлом.</small></section></div><div class="экран" id="словарь"><section class="панель" id="словарныйраздел"><h1>Словарь кода</h1><a id="вернуться-к-коду" href="#редактор" hidden>Вернуться к коду</a><p>Нажмите на слово в результате перевода или уроке, либо найдите его в словаре.</p><input id="поискслова" placeholder="Поиск на любом языке" style="width:100%;padding:12px;font:inherit" aria-label="Поиск слова"><div><button id="словакода">Слова моего кода</button><button id="всеслова">Весь словарь</button></div><div class="словарная-сетка"><div id="списокслов"></div><div id="карточкаслова" aria-live="polite"></div></div><details><summary>Свой словарь: русский | English | 中文</summary><p>По одной тройке на строку. Для новых имён добавьте соответствия здесь.</p><textarea id="свойсловарь" placeholder="проверить_доступ | check_access | 检查访问"></textarea></details></section></div><div class="экран" id="обучение"><section class="панель"><h1>Обучение Python</h1><div id="прогресс"></div><div class="bar"><div id="полоса"></div></div><p><span class="py">Синий — Python</span> · <span class="own">Зелёный — разработчик</span></p></section><section class="панель"><small id="номер"></small><h2 id="тема"></h2><pre id="код" tabindex="-1"></pre><p id="вопрос"></p><div id="варианты"></div><p id="ответ" aria-live="polite"></p><button class="primary" id="далее">Следующий урок</button><button id="озвучить">Произнести термин</button></section><section class="панель"><h2>Пошаговое чтение</h2><p id="шаг"></p><button id="следующая">Следующая строка / действие</button></section><button id="сброс">Сбросить учебный прогресс</button><p><small id="хранение">Прогресс сохраняется локально, если браузер разрешает. Это тренажёр чтения, не исполнитель Python.</small></p></div></main><script>
 const с=(т)=>`<span class="py">${т}</span>`,з=(т)=>`<span class="own">${т}</span>`;
 const уроки=[
 ['Переменная',з('лимит')+с(' = ')+з('2'),'Какое имя придумал разработчик?',['лимит','=','оба'],0,'лимит — свободное имя. Знак = присваивает значение.','присваивание',['Создаётся имя лимит.','Ему присваивается число 2.']],
@@ -98,10 +98,42 @@ const token=/(?:[rRbBuUfF]{0,2})(?:"""[\s\S]*?"""|'{3}[\s\S]*?'{3}|"(?:\\[\s\S]|
 let result=''; const esc=x=>x.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
 function render(code, target = $('переводрез')){let pos=0,out='';for(const m of code.matchAll(token)){out+=esc(code.slice(pos,m.index));out+='<span class="'+(fixed.has(m[0])?'py':'own')+'">'+esc(m[0])+'</span>';pos=m.index+m[0].length} target.innerHTML=out+esc(code.slice(pos)); if (target.id === 'цвет-исходника') target.append('\n');}
 $('вводкода').value='def проверить_бюджет(расход, лимит):\n    if расход > лимит:\n        return False\n    return True';
-$('изурока').onclick=()=>{$('вводкода').value=$('код').textContent;$('исходный').value='ru'};
+$('изурока').onclick=()=>{$('вводкода').value=$('код').textContent;$('исходный').value='ru';$('исходный').dispatchEvent(new Event('change', { bubbles: true }));};
 try{$('свойсловарь').value=localStorage.getItem('raai-code-dictionary')||''}catch{}
 $('свойсловарь').onchange=()=>{try{localStorage.setItem('raai-code-dictionary',$('свойсловарь').value)}catch{}};
-$('перевести').onclick=async()=>{const btn=$('перевести');btn.disabled=true;try{
+
+const выборЯзыкаПеревода = $('языки-перевода');
+const кнопкаПеревода = $('перевести');
+function закрытьВыборЯзыка() {
+  выборЯзыкаПеревода.hidden = true;
+  кнопкаПеревода.setAttribute('aria-expanded', 'false');
+}
+кнопкаПеревода.onclick = () => {
+  if (!выборЯзыкаПеревода.hidden) {
+    закрытьВыборЯзыка();
+    return;
+  }
+  выборЯзыкаПеревода.replaceChildren();
+  for (const вариант of $('целевой').options) {
+    if (вариант.value === $('исходный').value) continue;
+    const выбор = document.createElement('button');
+    выбор.type = 'button';
+    выбор.textContent = вариант.textContent;
+    выбор.onclick = async () => {
+      $('целевой').value = вариант.value;
+      закрытьВыборЯзыка();
+      кнопкаПеревода.focus();
+      await перевестиКод();
+      список();
+    };
+    выборЯзыкаПеревода.append(выбор);
+  }
+  выборЯзыкаПеревода.hidden = false;
+  кнопкаПеревода.setAttribute('aria-expanded', 'true');
+  выборЯзыкаПеревода.firstElementChild?.focus();
+};
+$('исходный').addEventListener('change', закрытьВыборЯзыка);
+const перевестиКод=async()=>{const btn=$('перевести');btn.disabled=true;try{
 const src=$('исходный').value,dst=$('целевой').value,code=$('вводкода').value;const a=langs.indexOf(src),b=langs.indexOf(dst);const map=new Map(),unknown=new Set(),used=new Map();for(const line of (triples+'\n'+$('свойсловарь').value).split('\n')){const t=line.split('|').map(s=>s.trim());if(t.length===3&&t.every(Boolean))map.set(t[a],t[b]);}
 if(src===dst){result=code;render(result);$('состояниеперевода').textContent='Языки совпадают.';return}
 const ident=/^[\p{ID_Start}_][\p{ID_Continue}]*$/u;
@@ -114,7 +146,7 @@ for(const name of ids){if(fixed.has(name)||protectedNames.has(name)||/^__.*__$/.
 let changed=true;while(changed){changed=false;const groups=new Map();for(const name of ids){const dest=planned.get(name)||name;const group=groups.get(dest)||[];group.push(name);groups.set(dest,group)}for(const group of groups.values())if(group.length>1)for(const name of group)if(planned.delete(name)){unknown.add(name);changed=true;}}
 let pos=0,out='';for(const m of matches){out+=code.slice(pos,m.index);let v=m[0];if(ident.test(v))v=planned.get(v)||v;else if($('тексттоже').checked){if(v.startsWith('#')){const t=v.slice(1).trim();if(map.has(t))v='# '+map.get(t);else if(t)unknown.add(t)}else if(/^(['"])[^\\\n]*\1$/.test(v)&&!v.startsWith('"""')&&!v.startsWith("\x27\x27\x27")){const t=v.slice(1,-1);if(map.has(t)&&!map.get(t).includes(v[0])&&!map.get(t).includes('\\'))v=v[0]+map.get(t)+v[0];else if(t)unknown.add(t)}}out+=v;pos=m.index+m[0].length;}result=out+code.slice(pos);render(result);$('состояниеперевода').textContent='Переведено имён: '+planned.size+'. '+(unknown.size?'Не переведено: '+[...unknown].join(', ')+'. Добавьте слова в словарь.':'Все распознанные собственные имена обработаны.')+' Внешние имена и атрибуты сохранены. Проверьте результат перед запуском.';
 }catch(e){$('состояниеперевода').textContent='Ошибка: '+e.message}finally{btn.disabled=false}};
-$('обратно').onclick=()=>{if(!result)return;$('вводкода').value=result;const s=$('исходный').value;$('исходный').value=$('целевой').value;$('целевой').value=s;};
+$('обратно').onclick=()=>{if(!result)return;$('вводкода').value=result;const s=$('исходный').value;$('исходный').value=$('целевой').value;$('целевой').value=s;$('исходный').dispatchEvent(new Event('change', { bubbles: true }));};
 $('копировать').onclick=async()=>{try{await navigator.clipboard.writeText(result);$('состояниеперевода').textContent='Результат скопирован.'}catch{$('состояниеперевода').textContent='Выделите и скопируйте результат вручную.'}};
 
 const учебные=`def|объявить функцию|定义函数|дэф|dìngyì hánshù
@@ -205,7 +237,7 @@ new ResizeObserver(размерИсходника).observe(полеИсходн�
 for (const кнопка of ['обратно', 'изурока']) $(кнопка).addEventListener('click', обновитьИсходник);
 window.addEventListener('load', обновитьИсходник, { once: true });
 обновитьИсходник();
-$('словакода').onclick=()=>{режим='код';список()};$('всеслова').onclick=()=>{режим='все';список()};$('вводкода').addEventListener('input',список);$('свойсловарь').addEventListener('input',список);$('перевести').addEventListener('click',список);$('обратно').addEventListener('click',список);$('изурока').addEventListener('click',список);for(const id of ['код','переводрез']){$(id).addEventListener('click',e=>{const w=e.target.closest('span')?.textContent.trim();if(w){const words=w.match(/[\p{ID_Start}_][\p{ID_Continue}]*/gu);if(words?.length===1)карточка(words[0]);else if(words?.length){$('поискслова').value=words[0];режим='все';список();карточка(words[0])}}});}список();
+$('словакода').onclick=()=>{режим='код';список()};$('всеслова').onclick=()=>{режим='все';список()};$('вводкода').addEventListener('input',список);$('свойсловарь').addEventListener('input',список);$('обратно').addEventListener('click',список);$('изурока').addEventListener('click',список);for(const id of ['код','переводрез']){$(id).addEventListener('click',e=>{const w=e.target.closest('span')?.textContent.trim();if(w){const words=w.match(/[\p{ID_Start}_][\p{ID_Continue}]*/gu);if(words?.length===1)карточка(words[0]);else if(words?.length){$('поискслова').value=words[0];режим='все';список();карточка(words[0])}}});}список();
 
 })();
 </script><script>if ("serviceWorker" in navigator) navigator.serviceWorker.register("./sw.js").catch(console.error);</script></html>
