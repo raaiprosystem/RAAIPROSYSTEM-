@@ -1,0 +1,77 @@
+name: Проверка исходной версии
+on:
+  push:
+    branches: ['проверка']
+permissions:
+  contents: read
+jobs:
+  regression:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+      - name: Проверка неизменности исходного интерфейса
+        run: test "$(git hash-object index.html)" = "98f5553ea6f59f980d73586202a0ddc4c6d8c77e"
+      - name: Проверка синтаксиса
+        run: |
+          python3 - <<'PY'
+          from html.parser import HTMLParser
+          from pathlib import Path
+          import subprocess
+          class Scripts(HTMLParser):
+              active = False
+              parts = []
+              def handle_starttag(self, tag, attrs):
+                  if tag == 'script':
+                      self.active = True
+                      self.parts.append('')
+              def handle_endtag(self, tag):
+                  if tag == 'script':
+                      self.active = False
+              def handle_data(self, data):
+                  if self.active:
+                      self.parts[-1] += data
+          parser = Scripts()
+          parser.feed(Path('index.html').read_text())
+          assert parser.parts
+          for script in parser.parts:
+              subprocess.run(['node','--check'],input=script,text=True,check=True,timeout=10)
+          PY
+          node --check sw.js
+      - name: Установка тестового браузера
+        run: |
+          npm install --no-audit --no-fund --no-save --ignore-scripts playwright@1.51.1
+          ./node_modules/.bin/playwright install --with-deps chromium
+      - name: Проверка функций и мобильный снимок
+        run: |
+          node <<'JS'
+          const {chromium}=require('playwright');
+          const assert=require('node:assert/strict');
+          (async()=>{
+            const browser=await chromium.launch();
+            try {
+              const page=await browser.newPage({viewport:{width:390,height:844},isMobile:true,hasTouch:true});
+              const errors=[];
+              page.on('pageerror',e=>errors.push(e.message));
+              await page.goto('file://'+process.cwd()+'/index.html');
+              const id=x=>page.locator('[id="'+x+'"]');
+              await id('перевести').click();
+              assert.match(await id('переводрез').innerText(),/def check_budget\(expense, limit\):/);
+              await id('всеслова').click();
+              await id('поискслова').fill('def');
+              await id('списокслов').getByRole('button',{name:'def',exact:true}).click();
+              assert.match(await id('карточкаслова').innerText(),/定义函数/);
+              await id('варианты').getByRole('button',{name:'лимит',exact:true}).click();
+              assert.match(await id('ответ').innerText(),/Верно/);
+              await page.reload();
+              assert.match(await id('прогресс').innerText(),/1 из 6/);
+              assert.deepEqual(errors,[]);
+              await page.screenshot({path:'исходный-экран.png',fullPage:true});
+            } finally {await browser.close();}
+          })().catch(e=>{console.error(e);process.exitCode=1});
+          JS
+      - uses: actions/upload-artifact@v4
+        with:
+          name: baseline-screenshot
+          path: исходный-экран.png
+          retention-days: 3
