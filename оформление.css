@@ -61,7 +61,8 @@ body {
   font-size: clamp(12px, 2.45vw, 24px); white-space: nowrap;
 }
 .разделы a span { font-size: 1.2em; }
-.разделы a[aria-current], .primary, button[aria-pressed="true"] {
+.разделы a[aria-current], .primary, button[aria-pressed="true"],
+.кнопки-подокон button[data-подокно][aria-expanded="true"] {
   color: #122734; font-weight: 750;
   border-color: #f0ffb3; background: linear-gradient(155deg, #d7ffe1, var(--лайм) 75%);
   box-shadow: inset 0 1px 6px #fff, 0 0 18px #e5f95855;
@@ -83,7 +84,7 @@ button:active:not(:disabled), .разделы a:active { transform: translateY(3
 .подокна { padding: 7px 12px; }
 .кнопки-подокон {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 60px)) minmax(0, 1fr);
+  grid-template-columns: repeat(2, minmax(0, 60px)) minmax(0, max-content) minmax(0, 60px);
   gap: clamp(4px, 1.5vw, 10px);
 }
 .кнопки-подокон button {
@@ -91,7 +92,9 @@ button:active:not(:disabled), .разделы a:active { transform: translateY(3
   padding-inline: 4px;
   font-size: clamp(13px, 3.4vw, 17px);
 }
-#кнопка-мозгуши { grid-column: 3; }
+#кнопка-мозгуши { grid-column: 3; padding-inline: 10px; white-space: nowrap; }
+#кнопка-файла-редактора { grid-column: 4; }
+#имя-файла-редактора { min-width: 0; overflow-wrap: anywhere; }
 .подокно {
   margin-top: 10px;
   padding: clamp(7px, 2vw, 14px);

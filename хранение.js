@@ -1,4 +1,5 @@
 const поле = document.getElementById('вводкода');
+const имяФайла = document.getElementById('имя-файла-редактора');
 const сообщение = document.getElementById('хранение-кода');
 const файл = 'main.py';
 const таблица = 'файлы';
@@ -22,6 +23,7 @@ const база = new Promise((готово, сбой) => {
 function состояние() {
   return {
     код: поле.value,
+    имя: имяФайла.textContent,
     начало: поле.selectionStart,
     конец: поле.selectionEnd,
     направление: поле.selectionDirection,
@@ -41,6 +43,7 @@ async function восстановить() {
   });
   if (взаимодействие || !записано || typeof записано.код !== 'string') return;
   поле.value = записано.код;
+  if (typeof записано.имя === 'string') имяФайла.textContent = записано.имя;
   поле.setSelectionRange(записано.начало, записано.конец, записано.направление);
   поле.dispatchEvent(new Event('input'));
 }
