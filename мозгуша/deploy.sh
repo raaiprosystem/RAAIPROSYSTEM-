@@ -123,6 +123,14 @@ cp "$tmp/http" "$tmp/site"
 cat >>"$tmp/site" <<EOF
 server {
     listen 443 ssl;
+EOF
+sudo -n nginx -T 2>/dev/null | awk '
+    $1 == "listen" && $2 ~ /^[0-9]+\.[0-9]+\.[0-9]+\.[0-9]+:443;?$/ {
+        sub(/;$/, "", $2)
+        if ($2 != "0.0.0.0:443" && !seen[$2]++) print "    listen " $2 " ssl;"
+    }
+' >>"$tmp/site"
+cat >>"$tmp/site" <<EOF
     server_name $domain;
     ssl_certificate /etc/letsencrypt/live/$domain/fullchain.pem;
     ssl_certificate_key /etc/letsencrypt/live/$domain/privkey.pem;
@@ -136,6 +144,7 @@ issued=1
 sudo -n systemctl reload nginx
 
 stage=final
+sleep 2
 health=$(curl -fsS --max-time 12 --resolve "$domain:443:127.0.0.1" "https://$domain/health")
 case "$health" in *'"status": "ok"'*) ;; *) exit 1;; esac
 live=1
