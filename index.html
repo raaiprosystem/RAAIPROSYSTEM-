@@ -1,4 +1,4 @@
-<!doctype html><html lang="ru"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><link rel="manifest" href="manifest.webmanifest"><meta name="theme-color" content="#063B85"><link rel="icon" type="image/svg+xml" href="./знак.svg"><link rel="stylesheet" href="./оформление.css"><link rel="stylesheet" href="./стекло.css"><script src="./язык.js"></script><script defer src="./разделы.js"></script><script type="module" src="./хранение.js"></script><title>RAAIPROSYSTEM</title><main id="приложение">
+<!doctype html><html lang="ru"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><link rel="manifest" href="manifest.webmanifest"><meta name="theme-color" content="#063B85"><link rel="icon" type="image/svg+xml" href="./знак.svg"><link rel="stylesheet" href="./оформление.css"><link rel="stylesheet" href="./стекло.css"><script src="./язык.js"></script><script defer src="./разделы.js"></script><script type="module" src="./пространства.js"></script><title>RAAIPROSYSTEM</title><main id="приложение">
 <header class="шапка"><a class="бренд" href="#редактор"><img src="./знак-шапки.svg" alt="RAAIPROSYSTEM" width="719" height="78"></a><button type="button" id="звук" aria-pressed="false" aria-label="Звуки интерфейса" title="Звуки интерфейса">♫</button></header>
 <nav class="разделы" aria-label="Разделы приложения">
 <a href="#редактор" data-раздел="редактор"><span aria-hidden="true">&lt;/&gt;</span> Редактор</a>
@@ -7,10 +7,10 @@
 </nav>
 <div class="панель подокна" aria-label="Панель подокон">
   <div class="кнопки-подокон">
+    <button type="button" id="кнопка-мозгуши" data-подокно aria-controls="мозгуша-подокно" aria-expanded="false">Мозгуша</button>
     <button type="button" id="кнопка-языка" class="primary" data-подокно aria-controls="выбор-языка" aria-expanded="false" aria-label="Язык приложения">RU</button>
     <button type="button" id="кнопка-цветов" data-подокно aria-controls="цвета-редактора" aria-expanded="false" aria-label="Цвета кода" title="Цвета кода"><span aria-hidden="true">Цвета</span></button>
-    <button type="button" id="кнопка-мозгуши" data-подокно aria-controls="мозгуша-подокно" aria-expanded="false">Мозгуша</button>
-    <button type="button" id="кнопка-файла-редактора" title="Открыть файл Python" hidden>Файл</button>
+    <button type="button" id="кнопка-файла-редактора" title="Открыть файлы" hidden>Файл</button>
   </div>
   <div id="выбор-языка" class="подокно" role="group" aria-labelledby="кнопка-языка" hidden>
     <div class="языки"><button type="button" data-язык="ru" aria-label="Русский">RU</button><button type="button" data-язык="en" aria-label="Английский">EN</button><button type="button" data-язык="zh" aria-label="Китайский">中文</button></div>
@@ -18,13 +18,12 @@
   <div id="цвета-редактора" class="подокно" role="region" aria-labelledby="кнопка-цветов" data-цвета-кода hidden></div>
   <div id="мозгуша-подокно" class="подокно" role="region" aria-labelledby="кнопка-мозгуши" hidden></div>
 </div>
-<div class="экран" id="редактор"><section id="переводчик" class="панель"><div hidden><select id="целевой"><option value="ru">RU</option><option value="en">EN</option><option value="zh">中文</option></select></div><div class="кодовая-панель" id="панель-исходника"><div class="имя-файла"><span id="имя-файла-редактора" data-оригинал>main.py</span><button type="button" class="разворот" id="развернуть-исходник" aria-label="Развернуть редактор" aria-pressed="false" title="Развернуть редактор">⛶</button></div><div class="слои-исходника"><pre id="цвет-исходника" aria-hidden="true"></pre><textarea id="вводкода" spellcheck="false" aria-label="Исходный код"></textarea></div><div class="проверка-исходника">
+<div class="экран" id="редактор"><section id="переводчик" class="панель"><div hidden><select id="целевой"><option value="ru">RU</option><option value="en">EN</option><option value="zh">中文</option></select></div><div class="кодовая-панель" id="панель-исходника"><div class="имя-файла"><span id="имя-файла-редактора" data-оригинал>main.py</span><button type="button" class="разворот" id="развернуть-исходник" aria-label="Развернуть редактор" aria-pressed="false" title="Развернуть редактор">⛶</button></div><details id="пространства-редактора"><summary>Рабочее пространство</summary><label>Проект <select id="выбор-пространства"><option value="">Черновик</option></select></label><ul id="дерево-пространства"></ul><button type="button" id="скачать-файл-редактора" hidden>Скачать файл</button><p id="состояние-файла-редактора" role="status" hidden></p></details><div class="слои-исходника"><pre id="цвет-исходника" aria-hidden="true"></pre><textarea id="вводкода" spellcheck="false" aria-label="Исходный код"></textarea></div><div class="проверка-исходника">
 <p data-python-status aria-live="polite"></p>
 <div data-python-errors></div>
 <div class="панель карточка-проверки-python" data-python-word hidden></div>
 </div></div>
-<input type="file" id="файл-редактора" accept=".py,.pyw,.pyi" hidden>
-<p id="состояние-файла-редактора" role="status" hidden></p>
+<input type="file" id="файл-редактора" multiple hidden>
 <p id="хранение-кода" role="status"></p><button class="primary" id="перевести" aria-expanded="false" aria-controls="языки-перевода">Перевести код</button><div id="языки-перевода" role="group" aria-label="Язык результата" hidden></div>
 <section class="панель" id="панель-перевода" aria-labelledby="заголовок-перевода">
 <h2 id="заголовок-перевода">Результат перевода</h2>
@@ -310,6 +309,15 @@ function показатьПеревод(перевод) {
   $('состояниеперевода').textContent = перевод.message;
 }
 window.ВосстановитьПереводКода = показатьПеревод;
+window.addEventListener('raaiprosystem:файл-редактора', () => {
+  result = '';
+  результатПеревода = null;
+  $('переводрез').replaceChildren();
+  $('переводрез').hidden = true;
+  $('подсказка-перевода').hidden = false;
+  $('состояниеперевода').textContent = '';
+  закрытьВыборЯзыка();
+});
 const перевестиКод = async () => {
   const btn = $('перевести');
   btn.disabled = true;
@@ -438,47 +446,6 @@ function развернутьИсходник(развёрнут) {
 document.addEventListener('keydown', событие => {
   if (событие.key === 'Escape' && разворот.getAttribute('aria-pressed') === 'true') развернутьИсходник(false);
 });
-const файлРедактора = $('файл-редактора');
-const состояниеФайла = $('состояние-файла-редактора');
-let выборФайла = 0;
-$('кнопка-файла-редактора').addEventListener('click', () => файлРедактора.click());
-файлРедактора.addEventListener('change', async () => {
-  const выбранный = файлРедактора.files[0];
-  const запрос = ++выборФайла;
-  файлРедактора.value = '';
-  состояниеФайла.hidden = true;
-  if (!выбранный) return;
-
-  let исходник;
-  try {
-    if (!/\.(?:py|pyw|pyi)$/i.test(выбранный.name)) {
-      throw new Error('Выберите файл Python (.py, .pyw или .pyi).');
-    }
-    const байты = await выбранный.arrayBuffer();
-    try {
-      исходник = new TextDecoder('utf-8', { fatal: true }).decode(байты);
-    } catch {
-      throw new Error('Откройте файл Python в кодировке UTF-8.');
-    }
-    if (исходник.includes('\0')) throw new Error('Выберите текстовый файл Python.');
-  } catch (ошибка) {
-    if (запрос !== выборФайла) return;
-    состояниеФайла.textContent = ошибка.name === 'Error' ? ошибка.message : 'Не удалось прочитать файл.';
-    состояниеФайла.hidden = false;
-    return;
-  }
-  if (запрос !== выборФайла) return;
-  if (полеИсходника.value && полеИсходника.value !== исходник &&
-      !confirm(window.ЯзыкШколы.t('Заменить текущий код содержимым выбранного файла?'))) return;
-
-  $('имя-файла-редактора').textContent = выбранный.name;
-  полеИсходника.value = исходник;
-  полеИсходника.setSelectionRange(0, 0);
-  полеИсходника.scrollTop = 0;
-  полеИсходника.scrollLeft = 0;
-  полеИсходника.dispatchEvent(new Event('input'));
-});
-
 полеИсходника.addEventListener('input', обновитьИсходник);
 полеИсходника.addEventListener('scroll', прокруткаИсходника);
 полеИсходника.addEventListener('focus', обновитьИсходник);

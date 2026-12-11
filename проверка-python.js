@@ -297,17 +297,22 @@
       if (editor) editor.colors(decorations);
       else overlay.replaceChildren(fragment, '\n');
     }
+    let lastFormat;
     function refresh() {
       editor?.sync();
       const code = field.value;
-      if (version === code) { sync(); return; }
+      const format = field.dataset.формат || 'python';
+      if (version === code && lastFormat === format) { sync(); return; }
+      lastFormat = format;
       version = code;
       card.hidden = true;
-      if (code.length > 100000) {
+      if (format !== 'python' || code.length > 100000) {
         snapshot = { words: [], diagnostics: [], declarations: new Set() };
         if (editor) editor.colors([]);
         else overlay.textContent = code + '\n';
-        summary.textContent = 'Интерактивная проверка доступна для кода до 100 000 символов.';
+        summary.textContent = format === 'python'
+          ? 'Интерактивная проверка доступна для кода до 100 000 символов.'
+          : format === 'текст' ? 'Проверка синтаксиса доступна для файлов Python.' : '';
         list.replaceChildren();
         sync();
         return;

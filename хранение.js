@@ -6,7 +6,7 @@ const таблица = 'файлы';
 let взаимодействие = false;
 let последняяЗапись;
 
-const база = new Promise((готово, сбой) => {
+export const база = new Promise((готово, сбой) => {
   const запрос = indexedDB.open('raaiprosystem', 1);
   запрос.onupgradeneeded = () => {
     запрос.result.createObjectStore(таблица);
@@ -20,7 +20,7 @@ const база = new Promise((готово, сбой) => {
   запрос.onblocked = () => сбой(new Error('Открыта другая версия приложения'));
 });
 
-function состояние() {
+export function состояние() {
   return {
     код: поле.value,
     имя: имяФайла.textContent,
@@ -59,6 +59,7 @@ async function записать(снимок) {
 }
 
 function сохранить() {
+  if (поле.dataset.пространство) return;
   взаимодействие = true;
   const снимок = состояние();
   const подпись = JSON.stringify(снимок);
@@ -79,7 +80,7 @@ for (const событие of ['input', 'select', 'keyup', 'pointerup', 'composit
 for (const кнопка of ['обратно', 'изурока']) {
   document.getElementById(кнопка).addEventListener('click', сохранить);
 }
-восстановить().catch(сбойХранения);
+export const черновикГотов = восстановить().catch(сбойХранения);
 
 const историяКлюч = 'переводы';
 const историяПанель = document.getElementById('история-переводов');
@@ -104,10 +105,12 @@ function показатьИсторию(записи) {
 
 async function обновитьИсторию(перевод) {
   const версия = версияПеревода;
+  const { пространство, файл } = поле.dataset;
+  const ключ = пространство ? [историяКлюч, пространство, файл] : историяКлюч;
   const подключение = await база;
   const операция = подключение.transaction(таблица, перевод ? 'readwrite' : 'readonly');
   const хранилище = операция.objectStore(таблица);
-  const запрос = хранилище.get(историяКлюч);
+  const запрос = хранилище.get(ключ);
   const записи = await new Promise((готово, сбой) => {
     let история = [];
     запрос.onsuccess = () => {
@@ -115,7 +118,7 @@ async function обновитьИсторию(перевод) {
       if (перевод) {
         история = [перевод, ...история.filter(запись => запись.code !== перевод.code ||
           запись.source !== перевод.source || запись.target !== перевод.target)].slice(0, 10);
-        хранилище.put(история, историяКлюч);
+        хранилище.put(история, ключ);
       }
     };
     операция.oncomplete = () => готово(история);
@@ -134,5 +137,10 @@ function сбойИстории() {
 window.addEventListener('raaiprosystem:перевод', событие => {
   версияПеревода++;
   if (событие.detail.code) обновитьИсторию(событие.detail).catch(сбойИстории);
+});
+window.addEventListener('raaiprosystem:файл-редактора', () => {
+  версияПеревода++;
+  показатьИсторию([]);
+  обновитьИсторию().catch(сбойИстории);
 });
 обновитьИсторию().catch(сбойИстории);

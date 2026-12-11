@@ -84,7 +84,7 @@ button:active:not(:disabled), .разделы a:active { transform: translateY(3
 .подокна { padding: 7px 12px; }
 .кнопки-подокон {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 60px)) minmax(0, max-content) minmax(0, 60px);
+  grid-template-columns: minmax(0, max-content) repeat(3, minmax(0, 60px));
   gap: clamp(4px, 1.5vw, 10px);
 }
 .кнопки-подокон button {
@@ -92,7 +92,7 @@ button:active:not(:disabled), .разделы a:active { transform: translateY(3
   padding-inline: 4px;
   font-size: clamp(13px, 3.4vw, 17px);
 }
-#кнопка-мозгуши { grid-column: 3; padding-inline: 10px; white-space: nowrap; }
+#кнопка-мозгуши { grid-column: 1; padding-inline: 10px; white-space: nowrap; }
 #кнопка-файла-редактора { grid-column: 4; }
 #имя-файла-редактора { min-width: 0; overflow-wrap: anywhere; }
 .подокно {
@@ -316,3 +316,13 @@ body.экран-исходника { overflow: hidden; }
 
 .термин-кода, .значение-термина { font-size: 1.3rem; font-weight: 700; overflow-wrap: anywhere; }
 .транскрипция-термина { display: inline-block; margin-inline-end: .6rem; }
+
+#пространства-редактора {
+  padding: 8px 12px;
+  border-bottom: 1px solid var(--контур);
+  overflow-wrap: anywhere;
+}
+#пространства-редактора select { max-width: 100%; }
+#пространства-редактора ul { list-style: none; margin: 0; padding-inline-start: 1em; }
+#пространства-редактора button[aria-current="true"] { border-color: var(--лайм); }
+#панель-исходника[data-формат="двоичный"] .слои-исходника { display: none; }

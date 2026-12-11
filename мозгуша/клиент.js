@@ -164,7 +164,7 @@ export function mountMozgusha(host) {
   host.append(invite, button('Разобрать код', () => {
     const learning = !document.getElementById('обучение').hidden;
     const fileSource = learning ? importedSource?.() : undefined;
-    if (fileSource === null) {
+    if (fileSource === null || (!learning && ['текст', 'двоичный'].includes(document.getElementById('вводкода').dataset.формат))) {
       status.textContent = 'Для разбора выберите файл Python.';
       return;
     }
