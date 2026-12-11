@@ -145,7 +145,13 @@ sudo -n systemctl reload nginx
 
 stage=final
 sleep 2
-health=$(curl -fsS --max-time 12 --resolve "$domain:443:127.0.0.1" "https://$domain/health")
+if ! health=$(curl --noproxy '*' -fsS --max-time 12 --resolve "$domain:443:127.0.0.1" "https://$domain/health"); then
+    expected=$(sudo -n openssl x509 -in "/etc/letsencrypt/live/$domain/fullchain.pem" -noout -subject 2>/dev/null)
+    observed=$(openssl s_client -connect 127.0.0.1:443 -servername "$domain" </dev/null 2>/dev/null | openssl x509 -noout -subject 2>/dev/null)
+    workers=$(sudo -n ss -Hlnpt '( sport = :443 )' | awk '{print $4, $NF}' | sed -E 's/,pid=[0-9]+,fd=[0-9]+//g' | sort -u)
+    printf 'TLS file %s\nTLS peer %s\nTLS listeners %s\n' "$expected" "$observed" "$workers"
+    exit 1
+fi
 case "$health" in *'"status": "ok"'*) ;; *) exit 1;; esac
 live=1
 printf 'OK https://%s\n' "$domain"
