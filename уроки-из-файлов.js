@@ -191,7 +191,7 @@
         for (const [key, value] of Object.entries(data).slice(0, 40)) {
           const line = lines.findIndex(row => row.includes(JSON.stringify(key) + ':') || row.includes(JSON.stringify(key) + ' :'));
           const detail = value && typeof value === 'object' ? Object.keys(value).slice(0, 8).join(', ') : JSON.stringify(value);
-          steps.push({ title: key, line: Math.max(0, line), explanation: (meanings[key] || 'Поле конфигурации ' + key + '.') + (detail ? ' В файле указано: ' + detail.slice(0, 220) + '.' : ''), key, value, kind: 'config' });
+          steps.push({ title: key, line: Math.max(0, line), explanation: meanings[key] || 'Поле конфигурации ' + key + '.', detail: detail?.slice(0, 220), key, value, kind: 'config' });
         }
       }
     } else {
@@ -250,8 +250,10 @@
 
   function describeFunction(file, step) {
     const header = file.lines[step.line].trim().slice(0, 180);
-    let explanation = 'Заголовок в файле: ' + header + '. ';
-    if (extension(file.name) !== 'py') return explanation + step.explanation;
+    const signature = document.createElement('code');
+    signature.textContent = header;
+    const explanation = ['Заголовок в файле: ', signature, '. '];
+    if (extension(file.name) !== 'py') return [...explanation, step.explanation];
     const indent = line => line.match(/^[\t ]*/)[0].replaceAll('\t', '        ').length;
     const level = indent(file.lines[step.line]);
     const body = new Set();
@@ -264,9 +266,12 @@
     const actions = file.steps.filter(item => body.has(item.line) && ['condition', 'loop', 'result', 'call'].includes(item.kind))
       .sort((a, b) => a.line - b.line).slice(0, 5);
     if (actions.length) {
-      explanation += 'Действия в теле по порядку строк: ' + actions.map(item => item.label.toLowerCase() + ' (строка ' + (item.line + 1) + ')').join(', ') + '. ';
+      explanation.push('Действия в теле по порядку строк: ');
+      actions.forEach((item, index) => {
+        explanation.push(item.label, ' (строка ' + (item.line + 1) + ')', index === actions.length - 1 ? '. ' : ', ');
+      });
     }
-    return explanation + step.explanation;
+    return [...explanation, step.explanation];
   }
 
   function contextFor(file, step) {
@@ -440,9 +445,18 @@
     translatedView.hidden = true;
     translatedStatus.textContent = '';
     jump.max = number(file.lines.length);
-    title.textContent = (stepIndex + 1) + ' / ' + file.steps.length + ' · ' + step.title;
+    const stepLabel = step.label || step.title;
+    title.replaceChildren((stepIndex + 1) + ' / ' + file.steps.length + ' · ', stepLabel);
+    if (stepLabel !== step.title) {
+      const name = document.createElement('span');
+      name.setAttribute('data-оригинал', '');
+      name.textContent = step.title.slice(stepLabel.length);
+      title.append(name);
+    }
     const context = contextFor(file, step);
-    explanation.textContent = (step.kind === 'function' ? describeFunction(file, step) : step.explanation) + context.text;
+    const details = step.detail ? ' В файле указано: ' + step.detail + '.' : '';
+    const explanationParts = step.kind === 'function' ? describeFunction(file, step) : [step.explanation];
+    explanation.replaceChildren(...explanationParts, details, context.text);
     if (context.target) {
       const link = document.createElement('button');
       link.type = 'button';
@@ -470,7 +484,8 @@
       button.type = 'button';
       button.textContent = step.answers[answerIndex];
       button.onclick = () => {
-        feedback.textContent = answerIndex === 0 ? 'Верно. ' + step.explanation : 'Посмотрите на выделенную строку и попробуйте ещё раз.';
+        if (answerIndex === 0) feedback.replaceChildren('Верно. ', step.explanation);
+        else feedback.textContent = 'Посмотрите на выделенную строку и попробуйте ещё раз.';
       };
       choices.append(button);
     }
@@ -586,9 +601,8 @@
     const target = targetLanguage.value;
     translatedView.hidden = true;
     translatedStatus.textContent = '';
-    if (!target || !window.ПереводКода) return;
-    const original = document.getElementById('исходный').value;
-    const result = window.ПереводКода(file.lines.join('\n'), original, target);
+    if (!file || !target || !window.ПереводКода) return;
+    const result = window.ПереводКода(file.lines.join('\n'), 'auto', target);
     translatedStatus.textContent = result.message;
     const code = translatedView.querySelector('code');
     if (window.ПодсветитьPython) window.ПодсветитьPython(result.code, code);

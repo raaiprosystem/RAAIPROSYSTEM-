@@ -259,8 +259,7 @@
       } else {
         const token = snapshot.words.find(item => item.text === word);
         const role = token?.fixed ? 'python' : token?.imported ? 'import' : token?.functionName ? 'function' : token ? 'own' : '';
-        window.КарточкаТермина(word, dictionary(word), card, speak, { role, озвучить: true });
-        card.append(close);
+        window.КарточкаТермина(word, dictionary(word), card, speak, { role, озвучить: true, закрыть: close });
       }
       if (moveFocus) card.scrollIntoView({ block: 'nearest' });
     }

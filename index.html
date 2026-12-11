@@ -392,7 +392,7 @@ function кнопка(т,fn){const b=document.createElement('button');b.textCont
 function карточка(w, озвучить = true) {
   window.КарточкаТермина(w, словарьДляКода(w), $('карточкаслова'), произнестиТермин, { озвучить });
 }
-let режим='код';function список(){const q=$('поискслова').value.trim().toLowerCase();let words=режим==='все'?[...new Set([...справка.keys(),...записи().map(x=>x.ru)])]:[...new Set([...($('вводкода').value+'\n'+$('переводрез').textContent).matchAll(/[\p{ID_Start}_][\p{ID_Continue}]*/gu)].map(m=>m[0]))];const el=$('списокслов');el.replaceChildren();for(const w of words){const x=найти(w);if(q&&![w,x?.ru,x?.en,x?.zh].some(v=>v?.toLowerCase().includes(q)))continue;const b=кнопка(w,()=>карточка(w));b.className=fixed.has(w)&&!['self','cls'].includes(w)?'py':'own';el.append(b)}if(!el.childElementCount)el.textContent='Слова не найдены.';}
+let режим='код';function список(){const q=$('поискслова').value.trim().toLowerCase();let words=режим==='все'?[...new Set([...справка.keys(),...записи().map(x=>x.ru)])]:[...new Set([...($('вводкода').value+'\n'+$('переводрез').textContent).matchAll(/[\p{ID_Start}_][\p{ID_Continue}]*/gu)].map(m=>m[0]))];const el=$('списокслов');el.replaceChildren();for(const w of words){const x=найти(w);if(q&&![w,x?.ru,x?.en,x?.zh].some(v=>v?.toLowerCase().includes(q)))continue;const b=кнопка(w,()=>карточка(w));b.setAttribute('data-оригинал','');b.className=fixed.has(w)&&!['self','cls'].includes(w)?'py':'own';el.append(b)}if(!el.childElementCount)el.textContent='Слова не найдены.';}
 $('поискслова').oninput=список;
 const полеИсходника = $('вводкода');
 const цветИсходника = $('цвет-исходника');
