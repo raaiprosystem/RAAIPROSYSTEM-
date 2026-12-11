@@ -1,5 +1,4 @@
 const ссылки = [...document.querySelectorAll('[data-раздел]')];
-const язык = document.getElementById('исходный');
 const языки = [...document.querySelectorAll('[data-язык]')];
 const кнопкаЯзыка = document.getElementById('кнопка-языка');
 const кнопкаЦветов = document.getElementById('кнопка-цветов');
@@ -45,14 +44,13 @@ function показатьРаздел() {
 
 function показатьЯзык() {
   for (const кнопка of языки) {
-    const выбрана = кнопка.dataset.язык === язык.value;
+    const выбрана = кнопка.dataset.язык === window.ЯзыкШколы.current();
     кнопка.setAttribute('aria-pressed', выбрана);
     if (выбрана) {
       кнопкаЯзыка.textContent = кнопка.textContent;
-      кнопкаЯзыка.setAttribute('aria-label', 'Исходный язык · ' + кнопка.getAttribute('aria-label'));
+      кнопкаЯзыка.setAttribute('aria-label', window.ЯзыкШколы.t('Язык приложения') + ' · ' + кнопка.textContent);
     }
   }
-  настройка('raai-язык-v1', язык.value);
 }
 
 async function сигнал() {
@@ -99,15 +97,12 @@ document.querySelector('.подокна').addEventListener('keydown', событ
 });
 for (const кнопка of языки) {
   кнопка.addEventListener('click', () => {
-    язык.value = кнопка.dataset.язык;
-    язык.dispatchEvent(new Event('change', { bubbles: true }));
+    window.ЯзыкШколы.set(кнопка.dataset.язык);
     открытьПодокно();
     кнопкаЯзыка.focus();
   });
 }
-язык.addEventListener('change', показатьЯзык);
-const сохранённыйЯзык = настройка('raai-язык-v1');
-if (языки.some(кнопка => кнопка.dataset.язык === сохранённыйЯзык)) язык.value = сохранённыйЯзык;
+document.addEventListener('raai:locale', показатьЯзык);
 window.addEventListener('hashchange', показатьРаздел);
 показатьЯзык();
 показатьРаздел();

@@ -33,6 +33,64 @@ function showDiagnostics(target, diagnostics) {
   target.replaceChildren(rows.length ? result : 'Замечаний нет.');
 }
 
+function explainSource(source,target) {
+  const snapshot=window.РазобратьPython?.(source);
+  const parser=window.RaaiPython?.parser;
+  const lines=source.split(/\r?\n/);
+  const ends=[];
+  for(const match of source.matchAll(/\n/g)) ends.push(match.index);
+  let currentLine=0;
+  const list=document.createElement('ol');
+  const descriptions={
+    FunctionDefinition:'Объявляет функцию. Скобки содержат параметры, а команды внутри функции идут с отступом.',
+    ClassDefinition:'Объявляет класс. Внутри описываются данные и действия объектов этого класса.',
+    IfStatement:'Проверяет условие и выбирает, какой блок выполнить.',
+    ForStatement:'Выполняет команды с отступом для каждого элемента.',
+    WhileStatement:'Повторяет команды с отступом, пока условие истинно.',
+    ReturnStatement:'Завершает функцию и передаёт результат в место её вызова.',
+    AssignStatement:'Присваивает имени значение справа от знака равенства.',
+    ImportStatement:'Подключает модуль или отдельные имена из него.',
+    ExpressionStatement:'Вычисляет выражение. Если здесь есть вызов, Python выполняет эту функцию.',
+    TryStatement:'Выполняет блок и обрабатывает предусмотренные исключения.',
+    WithStatement:'Открывает контекст и завершает его при выходе из блока.'
+  };
+  function add(line,description) {
+    const row=document.createElement('li');
+    const heading=document.createElement('strong');
+    heading.textContent='Строка '+line;
+    const excerpt=document.createElement('code');
+    excerpt.textContent=lines[line-1]?.trim()||'';
+    const reason=document.createElement('p');
+    reason.textContent=description;
+    row.append(heading,' ',excerpt,reason);
+    list.append(row);
+  }
+  target.replaceChildren();
+  if(!snapshot||!parser) {
+    target.textContent='Локальный разбор этого файла недоступен.';
+    return;
+  }
+  snapshot.diagnostics.slice(0,12).forEach(item=>add(item.line||1,item.message));
+  let truncated=snapshot.diagnostics.length>12;
+  const flagged=new Set(snapshot.diagnostics.map(item=>item.line));
+  parser.parse(source).iterate({enter(node){
+    const reason=descriptions[node.name];
+    if(!reason) return;
+    while(currentLine<ends.length&&ends[currentLine]<node.from) currentLine++;
+    if(flagged.has(currentLine+1)) return;
+    if(list.childElementCount>=24) { truncated=true; return false; }
+    add(currentLine+1,reason);
+  }});
+  const summary=document.createElement('p');
+  summary.textContent=list.childElementCount ? 'Пошаговый разбор кода Python' : 'В этом фрагменте нет команд для разбора.';
+  target.append(summary,list);
+  if(truncated) {
+    const note=document.createElement('p');
+    note.textContent='Показаны первые шаги. Для подробного разбора выберите меньший фрагмент.';
+    target.append(note);
+  }
+}
+
 export function mountMozgusha(host) {
   let currentRequest;
   const invite = document.createElement('input');
@@ -43,6 +101,7 @@ export function mountMozgusha(host) {
   const status = document.createElement('p');
   status.setAttribute('role', 'status');
   const result = document.createElement('div');
+  const walkthrough = document.createElement('section');
 
   async function request(route, payload) {
     const code = invite.value.trim() || sessionStorage.getItem(storageKey);
@@ -89,7 +148,7 @@ export function mountMozgusha(host) {
         for (const entry of data.history) {
           const record = document.createElement('details');
           const header = document.createElement('summary');
-          header.textContent = new Date(entry.created.replace(' ', 'T') + 'Z').toLocaleString('ru');
+          header.textContent = new Date(entry.created.replace(' ', 'T') + 'Z').toLocaleString(window.ЯзыкШколы.locale());
           const content = document.createElement('div');
           showDiagnostics(content, entry.diagnostics);
           record.append(header, content);
@@ -112,7 +171,17 @@ export function mountMozgusha(host) {
     const source = learning
       ? fileSource ?? document.getElementById('код').textContent
       : document.getElementById('вводкода').value;
-    if (source.trim()) request('/analyze', { source });
-    else status.textContent = 'Добавьте код для разбора.';
-  }), button('Моя история', () => request('/history')), status, result);
+    currentRequest?.abort();
+    walkthrough.replaceChildren();
+    result.replaceChildren();
+    status.textContent = '';
+    if (!source.trim()) {
+      status.textContent = 'Добавьте код для разбора.';
+      return;
+    }
+    explainSource(source, walkthrough);
+    let saved = '';
+    try { saved = sessionStorage.getItem(storageKey); } catch {}
+    if (invite.value.trim() || saved) request('/analyze', { source });
+  }), button('Моя история', () => request('/history')), walkthrough, status, result);
 }

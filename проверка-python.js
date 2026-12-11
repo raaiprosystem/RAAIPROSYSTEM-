@@ -10,7 +10,6 @@
   };
   const equivalent = new Map(Object.entries(alternatives).flatMap(([word, names]) => names.map(name => [name, word])));
   const nearWords = ['def', 'if', 'elif', 'else', 'return', 'for', 'while', 'import', 'from', 'class', 'print', 'True', 'False', 'None', 'raise', 'pass', 'break', 'continue'];
-  const voice = { ru: 'ru-RU', en: 'en-US', zh: 'zh-CN' };
 
   function oneEdit(a, b) {
     if (a === b) return false;
@@ -235,29 +234,18 @@
       item.onclick = fn;
       return item;
     }
-    function describe(word) {
-      if (!word) return;
-      const translated = dictionary(word);
-      const lang = /\p{Script=Han}/u.test(word) ? 'zh' : /\p{Script=Cyrillic}/u.test(word) ? 'ru' : 'en';
-      const text = document.createElement('p');
-      text.textContent = translated ? ['ru', 'en', 'zh'].map(key => ({ru:'RU', en:'EN', zh:'中文'})[key] + ' · ' + (translated[key] || '—')).join('   ') : 'Перевода этого имени пока нет в словаре.';
-      const pronunciation = document.createElement('p');
-      pronunciation.textContent = 'Как слышится · ' + ((lang === 'zh' ? translated?.pinyin : lang === 'en' ? translated?.pron : word) || 'транскрипции в словаре нет');
-      const status = document.createElement('span');
-      status.setAttribute('role', 'status');
-      card.append(text, pronunciation, button('🔊 Озвучить оригинал', () => speak(word, voice[lang], status)), status);
-    }
     function open(word, diagnostic, moveFocus = false) {
       const code = field.value;
       card.hidden = false;
       card.replaceChildren();
-      const heading = document.createElement('strong');
-      heading.textContent = word || 'Проверка синтаксиса';
-      card.append(heading, button('Закрыть', () => { card.hidden = true; if (editor) editor.focus(); else field.focus(); }));
+      const close = button('Закрыть', () => { card.hidden = true; if (editor) editor.focus(); else field.focus(); });
       if (diagnostic) {
         const message = document.createElement('p');
+        const heading = document.createElement('h3');
+        heading.textContent = 'Строка ' + diagnostic.line;
         message.textContent = diagnostic.message;
-        card.append(message);
+        card.removeAttribute('data-карточка-термина');
+        card.append(heading, close, message);
         if (diagnostic.fix) {
           const { from, to, value } = diagnostic.fix;
           card.append(button(diagnostic.fix.kind === 'indent' ? 'Исправить отступ' : 'Исправить · ' + value, () => {
@@ -267,12 +255,13 @@
             field.focus();
             field.dispatchEvent(new Event('input', { bubbles: true }));
           }));
-          if (moveFocus) card.scrollIntoView({ block: 'nearest' });
-          describe(word || (keyword.test(value) ? value : ''));
-          return;
         }
+      } else {
+        const token = snapshot.words.find(item => item.text === word);
+        const role = token?.fixed ? 'python' : token?.imported ? 'import' : token?.functionName ? 'function' : token ? 'own' : '';
+        window.КарточкаТермина(word, dictionary(word), card, speak, { role, озвучить: true });
+        card.append(close);
       }
-      describe(word);
       if (moveFocus) card.scrollIntoView({ block: 'nearest' });
     }
     function draw(code) {

@@ -81,7 +81,7 @@ for (const кнопка of ['обратно', 'изурока']) {
 const историяКлюч = 'переводы';
 const историяПанель = document.getElementById('история-переводов');
 const историяСписок = document.getElementById('список-переводов');
-const форматы = { ru: 'RU', en: 'EN', zh: '中文' };
+const форматы = { auto: 'Авто', ru: 'RU', en: 'EN', zh: '中文' };
 const датаПеревода = new Intl.DateTimeFormat('ru', { dateStyle: 'short', timeStyle: 'short' });
 let версияПеревода = 0;
 
