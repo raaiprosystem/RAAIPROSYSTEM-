@@ -275,6 +275,34 @@ const ready = (async () => {
 })();
 ready.catch(reportFailure);
 
+export async function openGitHubCopy(repository, ref, path, text, blob) {
+  await ready;
+  const id = 'github:' + repository.toLowerCase() + ':' + ref;
+  const record = {
+    path,
+    blob,
+    text,
+    format: /\.(?:py|pyw|pyi)$/i.test(path) ? 'python' : 'текст',
+  };
+  let space;
+  await storage('readwrite', store => {
+    const request = store.get(spaceKey(id));
+    request.onsuccess = () => {
+      space = request.result || { id, name: repository + ' · ' + ref, paths: [], folders: [] };
+      space.selected = path;
+      if (!space.paths.includes(path)) {
+        space.paths.push(path);
+        space.paths.sort((a, b) => a.localeCompare(b, undefined, { numeric: true }));
+        store.add(record, fileKey(id, path));
+      }
+      store.put(space, spaceKey(id));
+    };
+  });
+  addSpace(space);
+  await openSpace(id);
+}
+
+
 fileButton.addEventListener('click', () => {
   panel.showModal();
   fileButton.setAttribute('aria-expanded', 'true');

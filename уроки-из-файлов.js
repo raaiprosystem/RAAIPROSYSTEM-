@@ -1,6 +1,7 @@
 (() => {
   const panel = document.getElementById('уроки-из-файлов');
-  const input = panel.querySelector('input');
+  const importer = panel.querySelector('[data-lesson-import]');
+  const input = importer.querySelector('input[type=file]');
   const status = panel.querySelector('[role=status]');
   const workspace = panel.querySelector('[data-workspace]');
   const files = panel.querySelector('[data-files]');
@@ -521,6 +522,7 @@
       files.replaceChildren(...project.map((file, index) => new Option(file.name, number(index))));
     }
     stepIndex = 0;
+    importer.open = false;
     status.textContent = 'Файл из GitHub: ' + name;
     workspace.hidden = false;
     render();

@@ -7,15 +7,20 @@
 </nav>
 <div class="панель подокна" aria-label="Панель подокон">
   <div class="кнопки-подокон">
-    <button type="button" id="кнопка-мозгуши" data-подокно aria-controls="мозгуша-подокно" aria-expanded="false">Мозгуша</button>
     <button type="button" id="кнопка-языка" class="primary" data-подокно aria-controls="выбор-языка" aria-expanded="false" aria-label="Язык приложения">RU</button>
     <button type="button" id="кнопка-цветов" data-подокно aria-controls="цвета-редактора" aria-expanded="false" aria-label="Цвета кода" title="Цвета кода"><span aria-hidden="true">Цвета</span></button>
-    <button type="button" id="кнопка-файла-редактора" aria-haspopup="dialog" aria-controls="пространства-редактора" aria-expanded="false" title="Открыть файлы" hidden>Файл</button>
+    <button type="button" id="кнопка-файла-редактора" aria-haspopup="dialog" aria-controls="пространства-редактора" aria-expanded="false" title="Открыть файлы">Файл</button>
+    <button type="button" id="кнопка-прогресса" data-подокно aria-controls="мой-прогресс" aria-expanded="false">Мой прогресс</button>
+    <button type="button" id="кнопка-мозгуши" data-подокно aria-controls="мозгуша-подокно" aria-expanded="false">Мозгуша</button>
   </div>
   <div id="выбор-языка" class="подокно" role="group" aria-labelledby="кнопка-языка" hidden>
     <div class="языки"><button type="button" data-язык="ru" aria-label="Русский">RU</button><button type="button" data-язык="en" aria-label="Английский">EN</button><button type="button" data-язык="zh" aria-label="Китайский">中文</button></div>
   </div>
   <div id="цвета-редактора" class="подокно" role="region" aria-labelledby="кнопка-цветов" data-цвета-кода hidden></div>
+  <div id="мой-прогресс" class="подокно" role="region" aria-labelledby="кнопка-прогресса" hidden>
+    <h2>Обучение Python</h2><div id="прогресс"></div><div class="bar"><div id="полоса"></div></div>
+    <button id="сброс">Сбросить учебный прогресс</button><p><small id="хранение">Прогресс сохраняется локально, если браузер разрешает. Это тренажёр чтения, не исполнитель Python.</small></p>
+  </div>
   <div id="мозгуша-подокно" class="подокно" role="region" aria-labelledby="кнопка-мозгуши" hidden></div>
 </div>
 <dialog id="пространства-редактора" aria-labelledby="заголовок-проводника">
@@ -56,6 +61,7 @@
 <div data-github-preview hidden>
 <h3 data-github-path tabindex="-1"></h3>
 <a data-github-source hidden target="_blank" rel="noopener noreferrer">Открыть на GitHub ↗</a>
+<button type="button" data-github-edit hidden>Открыть в редакторе</button>
 <button data-github-lesson type="button" class="primary" hidden>Разобрать в уроке</button>
 <pre hidden aria-label="Исходный файл из GitHub"><code></code></pre>
 </div>
@@ -86,13 +92,8 @@
 <button id="копировать">Копировать результат</button>
 <p id="состояниеперевода" aria-live="polite"></p>
 <details id="история-переводов" hidden><summary>История переводов</summary><ul id="список-переводов"></ul></details>
-</section><button id="обратно">Результат → исходный код</button><button id="изурока">Код из урока</button><label style="display:block"><input type="checkbox" id="тексттоже"> Переводить простые строки и комментарии (может менять поведение программы)</label><small>Автономный расширяемый словарь. Неизвестные слова сохраняются и перечисляются. Имена внешних библиотек, атрибуты и сложные строки требуют ручной проверки. Код не исполняется и не отправляется внешнему сервису этим файлом.</small></section></div><div class="экран" id="словарь"><section class="панель" id="словарныйраздел"><h1>Словарь кода</h1><details id="цвета-словаря"><summary>Словарь программирования · Цвета кода</summary><div data-цвета-кода></div></details><a id="вернуться-к-коду" href="#редактор" hidden>Вернуться к коду</a><p>Нажмите на слово в результате перевода или уроке, либо найдите его в словаре.</p><input id="поискслова" placeholder="Поиск на любом языке" style="width:100%;padding:12px;font:inherit" aria-label="Поиск слова"><div><button id="словакода">Слова моего кода</button><button id="всеслова">Весь словарь</button></div><div class="словарная-сетка"><div id="списокслов"></div><div id="карточкаслова" aria-live="polite"></div></div><details><summary>Свой словарь: русский | English | 中文</summary><p>По одной тройке на строку. Для новых имён добавьте соответствия здесь.</p><textarea id="свойсловарь" placeholder="проверить_доступ | check_access | 检查访问"></textarea></details></section></div><div class="экран" id="обучение"><section class="панель"><h1>Обучение Python</h1><div id="прогресс"></div><div class="bar"><div id="полоса"></div></div><p><span class="py">Синий — Python</span> · <span class="own">Зелёный — разработчик</span></p></section><section class="панель" id="уроки-из-файлов">
+</section><button id="обратно">Результат → исходный код</button><button id="изурока">Код из урока</button><label style="display:block"><input type="checkbox" id="тексттоже"> Переводить простые строки и комментарии (может менять поведение программы)</label><small>Автономный расширяемый словарь. Неизвестные слова сохраняются и перечисляются. Имена внешних библиотек, атрибуты и сложные строки требуют ручной проверки. Код не исполняется и не отправляется внешнему сервису этим файлом.</small></section></div><div class="экран" id="словарь"><section class="панель" id="словарныйраздел"><h1>Словарь кода</h1><details id="цвета-словаря"><summary>Словарь программирования · Цвета кода</summary><div data-цвета-кода></div></details><a id="вернуться-к-коду" href="#редактор" hidden>Вернуться к коду</a><p>Нажмите на слово в результате перевода или уроке, либо найдите его в словаре.</p><input id="поискслова" placeholder="Поиск на любом языке" style="width:100%;padding:12px;font:inherit" aria-label="Поиск слова"><div><button id="словакода">Слова моего кода</button><button id="всеслова">Весь словарь</button></div><div class="словарная-сетка"><div id="списокслов"></div><div id="карточкаслова" aria-live="polite"></div></div><details><summary>Свой словарь: русский | English | 中文</summary><p>По одной тройке на строку. Для новых имён добавьте соответствия здесь.</p><textarea id="свойсловарь" placeholder="проверить_доступ | check_access | 检查访问"></textarea></details></section></div><div class="экран" id="обучение"><section class="панель" id="уроки-из-файлов">
 <h2>Урок по своим файлам</h2>
-<p>Выберите код или ZIP-архив проекта. Разбор покажет, где читать настройки, импорты и функции.</p>
-<input type="file" hidden multiple accept=".py,.js,.mjs,.cjs,.jsx,.ts,.mts,.cts,.tsx,.json,.zip">
-<button type="button" class="primary" data-upload>Загрузить файлы</button>
-<button type="button" data-example>Открыть пример</button>
-<p><small>Python, JavaScript, TypeScript, JSON или ZIP</small></p>
 <p role="status"></p>
 <div data-workspace hidden>
 <label>Файл <select data-files></select></label>
@@ -108,6 +109,14 @@
 <button type="button" data-previous>Назад</button>
 <button type="button" class="primary" data-next>Следующий шаг разбора</button>
 </div>
+<details data-lesson-import open>
+<summary>Выбрать другой файл для урока</summary>
+<p>Выберите код или ZIP-архив проекта. Разбор покажет, где читать настройки, импорты и функции.</p>
+<input type="file" hidden multiple accept=".py,.js,.mjs,.cjs,.jsx,.ts,.mts,.cts,.tsx,.json,.zip">
+<button type="button" class="primary" data-upload>Загрузить файлы</button>
+<button type="button" data-example>Открыть пример</button>
+<p><small>Python, JavaScript, TypeScript, JSON или ZIP</small></p>
+</details>
 </section>
 <details class="панель" id="карта-проекта"><summary>Карта проекта</summary>
   <p>Идентификатор проекта <code data-проект></code></p>
@@ -123,7 +132,7 @@
 </details>
 <script type="module" src="./карта-проекта.js"></script>
 <script defer src="уроки-из-файлов.js"></script>
-<script defer src="файлы-github.js"></script><section class="панель"><small id="номер"></small><h2 id="тема"></h2><pre id="код" tabindex="-1"></pre><p id="вопрос"></p><div id="варианты"></div><p id="ответ" aria-live="polite"></p><button class="primary" id="далее">Следующий урок</button><button id="озвучить">Произнести термин</button></section><section class="панель"><h2>Пошаговое чтение</h2><p id="шаг"></p><button id="следующая">Следующая строка / действие</button></section><button id="сброс">Сбросить учебный прогресс</button><p><small id="хранение">Прогресс сохраняется локально, если браузер разрешает. Это тренажёр чтения, не исполнитель Python.</small></p></div></main><template id="шаблон-цветов-кода"><ul class="цвета-кода">
+<script defer src="файлы-github.js"></script><section class="панель"><small id="номер"></small><h2 id="тема"></h2><pre id="код" tabindex="-1"></pre><p id="вопрос"></p><div id="варианты"></div><p id="ответ" aria-live="polite"></p><button class="primary" id="далее">Следующий урок</button><button id="озвучить">Произнести термин</button></section><section class="панель"><h2>Пошаговое чтение</h2><p id="шаг"></p><button id="следующая">Следующая строка / действие</button></section></div></main><template id="шаблон-цветов-кода"><ul class="цвета-кода">
 <li><details class="образец-цвета цвет-python"><summary>Операторы, ключевые слова и встроенные имена Python</summary><p>Python задаёт эти слова и знаки. Например, <code>if</code> проверяет условие, <code>&gt;=</code> сравнивает значения, а <code>print()</code> выводит текст.</p></details></li>
 <li><details class="образец-цвета цвет-функции"><summary>Имена функций</summary><p>Функция объединяет команды под именем. Например, <code>def greet():</code> объявляет функцию, а <code>greet()</code> вызывает её.</p></details></li>
 <li><details class="образец-цвета цвет-переменной"><summary>Переменные и параметры автора</summary><p>Автор сам выбирает эти имена. В <code>limit = 2</code> имя <code>limit</code> хранит число 2. В <code>def greet(name):</code> параметр <code>name</code> получает значение при вызове.</p></details></li>

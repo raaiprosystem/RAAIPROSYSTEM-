@@ -84,7 +84,8 @@ button:active:not(:disabled), .разделы a:active { transform: translateY(3
 .подокна { padding: 7px 12px; }
 .кнопки-подокон {
   display: grid;
-  grid-template-columns: minmax(0, max-content) repeat(3, minmax(0, 60px));
+  grid-template-columns: minmax(32px, .55fr) minmax(44px, .8fr) minmax(40px, .7fr) minmax(0, 1.3fr) minmax(0, 1.15fr);
+  max-width: 430px;
   gap: clamp(4px, 1.5vw, 10px);
 }
 .кнопки-подокон button {
@@ -92,8 +93,8 @@ button:active:not(:disabled), .разделы a:active { transform: translateY(3
   padding-inline: 4px;
   font-size: clamp(13px, 3.4vw, 17px);
 }
-#кнопка-мозгуши { grid-column: 1; padding-inline: 10px; white-space: nowrap; }
-#кнопка-файла-редактора { grid-column: 4; }
+#кнопка-мозгуши { grid-column: 5; }
+.кнопки-подокон button { min-width: 0; overflow-wrap: anywhere; }
 #имя-файла-редактора { min-width: 0; overflow-wrap: anywhere; }
 .подокно {
   margin-top: 10px;
@@ -417,4 +418,12 @@ body.экран-исходника { overflow: hidden; }
 }
 #пространства-редактора #уроки-github .github-файлы {
   grid-template-columns: minmax(0, 1fr);
+}
+
+#уроки-из-файлов [data-workspace] > pre {
+  max-height: 24rem;
+  overflow: auto;
+  padding: .8rem;
+  background: #062848;
+  white-space: pre;
 }

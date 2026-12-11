@@ -10,6 +10,7 @@
   const preview = panel.querySelector('pre');
   const raw = preview.querySelector('code');
   const lesson = panel.querySelector('[data-github-lesson]');
+  const edit = panel.querySelector('[data-github-edit]');
   const external = panel.querySelector('[data-github-source]');
   const advice = panel.querySelector('[data-github-advice]');
   const proposed = panel.querySelector('[data-github-proposed]');
@@ -78,6 +79,7 @@
     preview.hidden = true;
     raw.textContent = '';
     lesson.hidden = true;
+    edit.hidden = true;
     external.href = entry.type === 'commit'
       ? sourceURL(state, name.split('/').slice(0, -1).join('/'), 'tree')
       : sourceURL(state, name, 'blob');
@@ -88,8 +90,8 @@
         throw new Error('Эту ссылку можно открыть в репозитории на GitHub.');
       }
       if (entry.size > maxBytes) throw new Error('Файл больше 512 КБ. Откройте его на GitHub.');
-      let contents = state.files.get(name);
-      if (contents === undefined) {
+      let file = state.files.get(name);
+      if (!file) {
         if (!shaPattern.test(entry.sha)) throw new Error('GitHub вернул неверный идентификатор файла.');
         const blob = await github(state, '/git/blobs/' + entry.sha);
         if (blob.encoding !== 'base64' || blob.size > maxBytes) {
@@ -97,16 +99,32 @@
         }
         try {
           const bytes = Uint8Array.from(atob(blob.content), character => character.charCodeAt(0));
-          contents = new TextDecoder('utf-8', { fatal: true }).decode(bytes);
+          const contents = new TextDecoder('utf-8', { fatal: true }).decode(bytes);
           if (contents.includes('\0')) throw new Error();
+          file = { contents, blob: new Blob([bytes]) };
         } catch {
           throw new Error('Предпросмотр доступен для текста UTF-8. Откройте этот файл на GitHub.');
         }
         if (state.files.size >= 16) state.files.delete(state.files.keys().next().value);
-        state.files.set(name, contents);
+        state.files.set(name, file);
       }
       if (active !== state || state.selection !== selection) return;
+      const { contents, blob } = file;
       raw.textContent = contents;
+      edit.hidden = false;
+      edit.onclick = async () => {
+        edit.disabled = true;
+        try {
+          const { openGitHubCopy } = await import('./пространства.js');
+          await openGitHubCopy(state.repository, state.ref, name, contents, blob);
+          panel.closest('dialog').close();
+          if (document.getElementById('редактор').hidden) location.hash = 'редактор';
+        } catch {
+          status.textContent = window.ЯзыкШколы.t('Не удалось прочитать или сохранить файлы на этом устройстве.');
+        } finally {
+          edit.disabled = false;
+        }
+      };
       preview.hidden = false;
       status.textContent = 'Открыт файл ' + name + '.';
       if (lessonPath.test(name)) {
@@ -275,6 +293,7 @@
       previewArea.hidden = true;
       preview.hidden = true;
       lesson.hidden = true;
+      edit.hidden = true;
       external.hidden = true;
       describeStructure(state, result.tree);
       workspace.hidden = false;

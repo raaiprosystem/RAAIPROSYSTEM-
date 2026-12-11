@@ -1,8 +1,6 @@
 const ссылки = [...document.querySelectorAll('[data-раздел]')];
 const языки = [...document.querySelectorAll('[data-язык]')];
 const кнопкаЯзыка = document.getElementById('кнопка-языка');
-const кнопкаЦветов = document.getElementById('кнопка-цветов');
-const кнопкаФайлаРедактора = document.getElementById('кнопка-файла-редактора');
 const подокна = [...document.querySelectorAll('[data-подокно]')];
 const возврат = document.getElementById('вернуться-к-коду');
 const звук = document.getElementById('звук');
@@ -38,8 +36,6 @@ function показатьРаздел() {
     else ссылка.removeAttribute('aria-current');
   }
   настройка('raai-раздел-v1', раздел.dataset.раздел);
-  if (кнопкаЦветов.getAttribute('aria-expanded') === 'true') открытьПодокно();
-  кнопкаЦветов.hidden = кнопкаФайлаРедактора.hidden = раздел.dataset.раздел !== 'редактор';
   if (раздел.dataset.раздел !== 'словарь') возврат.hidden = true;
 }
 
