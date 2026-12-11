@@ -4,6 +4,7 @@ set -eu
 domain=raaiprosystem-mozgusha.duckdns.org
 reference=raaiprosystem.duckdns.org
 port=18763
+https_port=8443
 app=/opt/mozgusha
 site=/etc/nginx/sites-enabled/mozgusha.conf
 unit=/etc/systemd/system/mozgusha.service
@@ -103,13 +104,6 @@ if ! command -v certbot >/dev/null; then
     sudo -n apt-get install -y certbot >"$tmp/apt-certbot.log" 2>&1
 fi
 if sudo -n test -f "$site"; then sudo -n cat "$site" >"$tmp/site.old"; fi
-cat >"$tmp/http" <<EOF
-server {
-    listen 80;
-    server_name $domain;
-    location / { return 301 https://\$host\$request_uri; }
-}
-EOF
 if ! sudo -n test -s "/etc/letsencrypt/live/$domain/fullchain.pem"; then
     sudo -n certbot certonly --manual --preferred-challenges dns -d "$domain" \
         --manual-auth-hook "/usr/bin/python3 $app/duckdns_hook.py auth" \
@@ -119,18 +113,14 @@ if ! sudo -n test -s "/etc/letsencrypt/live/$domain/fullchain.pem"; then
 fi
 
 stage=https
-cp "$tmp/http" "$tmp/site"
-cat >>"$tmp/site" <<EOF
+listeners=$(sudo -n ss -Hlnpt "sport = :$https_port")
+if [ -n "$listeners" ] && [ ! -f "$tmp/site.old" ]; then
+    stage=port-in-use
+    exit 1
+fi
+cat >"$tmp/site" <<EOF
 server {
-    listen 443 ssl;
-EOF
-sudo -n nginx -T 2>/dev/null | awk '
-    $1 == "listen" && $2 ~ /^[0-9]+\.[0-9]+\.[0-9]+\.[0-9]+:443;?$/ {
-        sub(/;$/, "", $2)
-        if ($2 != "0.0.0.0:443" && !seen[$2]++) print "    listen " $2 " ssl;"
-    }
-' >>"$tmp/site"
-cat >>"$tmp/site" <<EOF
+    listen $https_port ssl;
     server_name $domain;
     ssl_certificate /etc/letsencrypt/live/$domain/fullchain.pem;
     ssl_certificate_key /etc/letsencrypt/live/$domain/privkey.pem;
@@ -145,13 +135,7 @@ sudo -n systemctl reload nginx
 
 stage=final
 sleep 2
-if ! health=$(curl --noproxy '*' -fsS --max-time 12 --resolve "$domain:443:127.0.0.1" "https://$domain/health"); then
-    expected=$(sudo -n openssl x509 -in "/etc/letsencrypt/live/$domain/fullchain.pem" -noout -subject 2>/dev/null)
-    observed=$(openssl s_client -connect 127.0.0.1:443 -servername "$domain" </dev/null 2>/dev/null | openssl x509 -noout -subject 2>/dev/null)
-    workers=$(sudo -n ss -Hlnpt '( sport = :443 )' | awk '{print $4, $NF}' | sed -E 's/,pid=[0-9]+,fd=[0-9]+//g' | sort -u)
-    printf 'TLS file %s\nTLS peer %s\nTLS listeners %s\n' "$expected" "$observed" "$workers"
-    exit 1
-fi
+health=$(curl --noproxy '*' -fsS --max-time 12 --resolve "$domain:$https_port:127.0.0.1" "https://$domain:$https_port/health")
 case "$health" in *'"status": "ok"'*) ;; *) exit 1;; esac
 live=1
-printf 'OK https://%s\n' "$domain"
+printf 'OK https://%s:%s\n' "$domain" "$https_port"
