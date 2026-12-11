@@ -7,7 +7,6 @@ port=18763
 app=/opt/mozgusha
 site=/etc/nginx/sites-enabled/mozgusha.conf
 unit=/etc/systemd/system/mozgusha.service
-webroot=/var/lib/mozgusha-acme
 source_root="$1"
 
 stage=setup
@@ -51,14 +50,14 @@ sudo -n nginx -T 2>/dev/null | awk '
 
 stage=stage-files
 raw=https://raw.githubusercontent.com/raaiprosystem/RAAIPROSYSTEM-/$source_root/%D0%BC%D0%BE%D0%B7%D0%B3%D1%83%D1%88%D0%B0
-for file in server.py thonny_messages.py requirements.txt LICENSE-Thonny.txt; do
+for file in server.py thonny_messages.py requirements.txt LICENSE-Thonny.txt duckdns_hook.py; do
     stage="release-$file"
     curl -fsS --max-time 25 "$raw/$file" -o "$tmp/$file"
 done
 
 stage=python-environment
-sudo -n install -d -m 755 "$app" "$webroot"
-sudo -n install -m 644 "$tmp/server.py" "$tmp/thonny_messages.py" "$tmp/requirements.txt" "$tmp/LICENSE-Thonny.txt" "$app"
+sudo -n install -d -m 755 "$app"
+sudo -n install -m 644 "$tmp/server.py" "$tmp/thonny_messages.py" "$tmp/requirements.txt" "$tmp/LICENSE-Thonny.txt" "$tmp/duckdns_hook.py" "$app"
 if [ ! -x "$app/venv/bin/pip" ]; then
     sudo -n python3 -m venv "$app/venv" >"$tmp/venv.log" 2>&1 || {
         sudo -n apt-get install -y python3-venv >"$tmp/apt-venv.log" 2>&1
@@ -108,15 +107,14 @@ cat >"$tmp/http" <<EOF
 server {
     listen 80;
     server_name $domain;
-    location /.well-known/acme-challenge/ { root $webroot; }
     location / { return 301 https://\$host\$request_uri; }
 }
 EOF
 if ! sudo -n test -s "/etc/letsencrypt/live/$domain/fullchain.pem"; then
-    sudo -n install -m 644 "$tmp/http" "$site"
-    issued=1
-    sudo -n systemctl reload nginx
-    sudo -n certbot certonly --webroot -w "$webroot" -d "$domain" \
+    sudo -n certbot certonly --manual --preferred-challenges dns -d "$domain" \
+        --manual-auth-hook "/usr/bin/python3 $app/duckdns_hook.py auth" \
+        --manual-cleanup-hook "/usr/bin/python3 $app/duckdns_hook.py cleanup" \
+        --deploy-hook "systemctl reload nginx" \
         --agree-tos --register-unsafely-without-email --non-interactive >"$tmp/certbot.log" 2>&1
 fi
 
