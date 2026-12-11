@@ -7,20 +7,41 @@ import { краткийИтог } from './итог.mjs';
 await краткийИтог(async () => {
   const sandbox = createContext({ window: {} });
   const load = path => runInContext(readFileSync(new URL('../' + path, import.meta.url), 'utf8'), sandbox);
-  load('анализатор-python/lezer-python.js');
-  sandbox.window.RaaiPython = sandbox.RaaiPython;
+  load('codemirror/bundle.js');
   load('проверка-python.js');
 
   const analyze = sandbox.window.РазобратьPython;
   const code = 'from decimal import Decimal\n\ndef пример(имя):\n    сумма = Decimal("1.2")\n    return сумма\n';
   const analysis = analyze(code);
   assert.equal(analysis.diagnostics.length, 0, 'корректный Python');
-  const colors = sandbox.window.ЦветаСтрокPython(code, analysis);
-  assert.ok(colors.get(0).some(range => range.color === 'цвет-кода-import'), 'цвет импорта');
-  assert.ok(analysis.words.some(word => word.text === 'пример' && word.functionName), 'имя функции');
-  assert.ok(analysis.words.some(word => word.text === 'сумма' && word.declared), 'переменная');
+  const palette = sandbox.window.ЦветаКода;
+  const hasColor = (source, ranges, text, color) =>
+    ranges.some(({ from, to, classes }) => source.slice(from, to) === text && classes === color);
+  const colors = palette.pythonRanges(code, analysis);
+  assert.ok(hasColor(code, colors, 'decimal', 'цвет-кода-import'), 'цвет импорта Python');
+  assert.ok(hasColor(code, colors, 'пример', 'цвет-кода-function'), 'цвет функции Python');
+  assert.ok(hasColor(code, colors, 'сумма', 'own'), 'цвет переменной Python');
+
+  const comparison = 'готово = сумма >= 1';
+  assert.ok(hasColor(comparison, palette.pythonRanges(comparison), '>=', 'py'), 'цвет оператора >=');
+  const typo = 'сумма = 1\nprint(суммa)';
+  assert.ok(hasColor(typo, palette.pythonRanges(typo), 'суммa', 'python-опечатка'), 'цвет возможной опечатки');
+  const js = 'import { readFile as read } from "node:fs"; const load = () => read("file");';
+  const jsColors = palette.ranges('пример.js', js);
+  assert.ok(hasColor(js, jsColors, 'read', 'цвет-кода-import'), 'цвет псевдонима импорта JavaScript');
+  assert.ok(hasColor(js, jsColors, '"node:fs"', 'цвет-кода-import'), 'цвет пути модуля JavaScript');
+  assert.ok(hasColor(js, jsColors, 'load', 'цвет-кода-function'), 'цвет функции JavaScript');
+  assert.ok(!hasColor(js, jsColors, '"file"', 'цвет-кода-import'), 'строка вызова не является импортом');
+  const ts = 'const задача: () => number = () => 1;';
+  assert.ok(hasColor(ts, palette.ranges('пример.ts', ts), 'задача', 'цвет-кода-function'), 'цвет функции TypeScript');
+  assert.ok(palette.ranges('пример.json', '{"значение": 1}').length === 0, 'корректный JSON');
+  assert.ok(palette.ranges('пример.json', '{"значение":}').some(part => part.classes === 'python-ошибка'), 'ошибка JSON');
+  assert.equal(palette.supported('README.md'), false, 'обычный текст');
+
   const broken = 'if True\n    print(1)\n';
-  const issue = analyze(broken).diagnostics[0];
+  const brokenAnalysis = analyze(broken);
+  const issue = brokenAnalysis.diagnostics[0];
+  assert.ok(palette.pythonRanges(broken, brokenAnalysis).some(part => part.classes === 'python-ошибка'), 'цвет ошибки Python');
   assert.equal(issue.line, 1, 'строка диагностики');
   assert.equal(issue.fix?.value, ':', 'правка двоеточия');
   assert.equal(analyze(broken.slice(0, issue.fix.from) + issue.fix.value + broken.slice(issue.fix.to)).diagnostics.length, 0, 'исправленный код');
