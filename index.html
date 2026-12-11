@@ -1,4 +1,4 @@
-<!doctype html><html lang="ru"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><link rel="manifest" href="manifest.webmanifest"><meta name="theme-color" content="#063B85"><link rel="icon" type="image/svg+xml" href="./знак.svg"><link rel="stylesheet" href="./оформление.css"><link rel="stylesheet" href="./стекло.css"><script src="./язык.js"></script><script defer src="./разделы.js"></script><script type="module" src="./пространства.js"></script><title>RAAIPROSYSTEM</title><main id="приложение">
+<!doctype html><html lang="ru"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><link rel="manifest" href="manifest.webmanifest"><meta name="theme-color" content="#063B85"><link rel="icon" type="image/svg+xml" href="./знак.svg"><link rel="stylesheet" href="./оформление.css"><link rel="stylesheet" href="./стекло.css"><script src="./язык.js"></script><script defer src="./разделы.js"></script><script defer src="./чтение-английского.js"></script><script type="module" src="./пространства.js"></script><title>RAAIPROSYSTEM</title><main id="приложение">
 <header class="шапка"><a class="бренд" href="#редактор"><img src="./знак-шапки.svg" alt="RAAIPROSYSTEM" width="719" height="78"></a><button type="button" id="звук" aria-pressed="false" aria-label="Звуки интерфейса" title="Звуки интерфейса">♫</button></header>
 <nav class="разделы" aria-label="Разделы приложения">
 <a href="#редактор" data-раздел="редактор"><span aria-hidden="true">&lt;/&gt;</span> Редактор</a>
@@ -11,7 +11,8 @@
     <button type="button" id="кнопка-цветов" data-подокно aria-controls="цвета-редактора" aria-expanded="false" aria-label="Цвета кода" title="Цвета кода"><span aria-hidden="true">Цвета</span></button>
     <button type="button" id="кнопка-файла-редактора" aria-haspopup="dialog" aria-controls="пространства-редактора" aria-expanded="false" title="Открыть файлы">Файл</button>
     <button type="button" id="кнопка-прогресса" data-подокно aria-controls="мой-прогресс" aria-expanded="false">Мой прогресс</button>
-    <button type="button" id="кнопка-мозгуши" data-подокно aria-controls="мозгуша-подокно" aria-expanded="false">Мозгуша</button>
+    <button type="button" id="кнопка-чтения-английского" data-подокно aria-controls="чтение-английского" aria-expanded="false" aria-label="Как читать по-английски">Чтение EN</button>
+<button type="button" id="кнопка-мозгуши" data-подокно aria-controls="мозгуша-подокно" aria-expanded="false">Мозгуша</button>
   </div>
   <div id="выбор-языка" class="подокно" role="group" aria-labelledby="кнопка-языка" hidden>
     <div class="языки"><button type="button" data-язык="ru" aria-label="Русский">RU</button><button type="button" data-язык="en" aria-label="Английский">EN</button><button type="button" data-язык="zh" aria-label="Китайский">中文</button></div>
@@ -21,7 +22,17 @@
     <h2>Обучение Python</h2><div id="прогресс"></div><div class="bar"><div id="полоса"></div></div>
     <button id="сброс">Сбросить учебный прогресс</button><p><small id="хранение">Прогресс сохраняется локально, если браузер разрешает. Это тренажёр чтения, не исполнитель Python.</small></p>
   </div>
-  <div id="мозгуша-подокно" class="подокно" role="region" aria-labelledby="кнопка-мозгуши" hidden></div>
+  <section id="чтение-английского" class="подокно" aria-labelledby="заголовок-чтения-английского" hidden>
+<h2 id="заголовок-чтения-английского">Как читать по-английски</h2>
+<p>Откройте правило и нажмите на английское слово, чтобы услышать его. В косых чертах дана транскрипция IPA для американского английского.</p>
+<p role="status"></p>
+<div data-english-topics></div>
+<details class="источники-чтения"><summary>Источники</summary>
+<ul><li><a href="https://ufli.education.ufl.edu/wp-content/uploads/2022/06/UFLI-Scope2.pdf" target="_blank" rel="noopener noreferrer">University of Florida Literacy Institute</a></li>
+<li><a href="https://dictionary.cambridge.org/pronunciation/english/" target="_blank" rel="noopener noreferrer">Cambridge Dictionary</a></li>
+<li><a href="https://peps.python.org/pep-0008/#function-and-variable-names" target="_blank" rel="noopener noreferrer">Python PEP 8</a></li></ul></details>
+</section>
+<div id="мозгуша-подокно" class="подокно" role="region" aria-labelledby="кнопка-мозгуши" hidden></div>
 </div>
 <dialog id="пространства-редактора" aria-labelledby="заголовок-проводника">
   <header class="шапка-проводника">
@@ -175,16 +186,19 @@ const номерУрока=открытыйУрок?уроки.findIndex(уро�
 if(номерУрока>=0) индекс=номерУрока;
 let шаг=0;const эл=имя=>document.getElementById(имя);function прогресс(){эл('прогресс').textContent=`Освоено: ${сохранено.length} из ${уроки.length}`;эл('полоса').style.width=100*сохранено.length/уроки.length+'%'}function показать(){let у=уроки[индекс];шаг=0;эл('номер').textContent=`Урок ${индекс+1} / ${уроки.length}`;эл('тема').textContent=у[0];if(window.ПодсветитьPython) window.ПодсветитьPython(у[1],эл('код'));else эл('код').textContent=у[1];эл('вопрос').textContent=у[2];эл('ответ').textContent='';эл('шаг').textContent='Нажмите кнопку, чтобы разобрать выполнение.';эл('следующая').disabled=false;эл('далее').disabled=!сохранено.includes(индекс);эл('варианты').replaceChildren();у[3].forEach((в,i)=>{let к=document.createElement('button');к.textContent=в;к.onclick=()=>{if(i===у[4]){эл('ответ').replaceChildren('Верно. ',Object.assign(document.createElement('span'),{textContent:у[5]}));if(!сохранено.includes(индекс))сохранено.push(индекс);try{localStorage.setItem('raai-уроки-v1',JSON.stringify(сохранено))}catch{эл('хранение').textContent='Браузер запретил сохранение. Прогресс доступен только до закрытия страницы.'}эл('далее').disabled=false;прогресс()}else эл('ответ').textContent='Попробуйте ещё раз.'};эл('варианты').append(к)});прогресс()};эл('далее').onclick=()=>{индекс=(индекс+1)%уроки.length;показать()};эл('следующая').onclick=()=>{let действия=уроки[индекс][7];эл('шаг').textContent=действия[шаг++];эл('следующая').disabled=шаг>=действия.length};
 let аудиоТермина;
-function произнестиТермин(слово, язык, статус) {
+function произнестиТермин(слово, язык, статус, сообщение = null) {
   аудиоТермина?.pause();
   const текст = слово.replaceAll('_', ' ');
   function голосУстройства() {
     if (!('speechSynthesis' in window)) {
-      if (статус) статус.textContent = 'Озвучивание не поддерживается браузером.';
+      if (статус) статус.textContent = сообщение || 'Озвучивание не поддерживается браузером.';
       return;
     }
     const речь = new SpeechSynthesisUtterance(текст);
     речь.lang = язык;
+    if (сообщение && статус) речь.onerror = ({ error }) => {
+      if (error !== 'canceled' && error !== 'interrupted') статус.textContent = сообщение;
+    };
     const голоса = speechSynthesis.getVoices().filter(голос => голос.lang.toLowerCase().replace('_', '-').startsWith(язык.slice(0, 2)));
     const голос = голоса.find(вариант => !вариант.localService && вариант.lang === язык)
       || голоса.find(вариант => вариант.lang === язык) || голоса[0];

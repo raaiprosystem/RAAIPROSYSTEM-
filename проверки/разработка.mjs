@@ -1,11 +1,18 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { createContext, runInContext } from 'node:vm';
+import { createContext, runInContext, Script } from 'node:vm';
 
 import { краткийИтог } from './итог.mjs';
 
 await краткийИтог(async () => {
   const read = path => readFileSync(new URL('../' + path, import.meta.url), 'utf8');
+  const html = read('index.html');
+  assert.match(html, /id="кнопка-чтения-английского" data-подокно aria-controls="чтение-английского"[^>]*>[^<]+<\/button>\s*<button[^>]+id="кнопка-мозгуши"/, 'кнопка чтения перед Мозгушей');
+  assert.match(html, /<section id="чтение-английского"[^>]+hidden>[\s\S]+?<div data-english-topics>/, 'свёрнутое подокно чтения');
+  assert.ok(html.includes('src="./чтение-английского.js"') && read('sw.js').includes("'./чтение-английского.js'"), 'подключение и кэш урока');
+  const lesson = read('чтение-английского.js');
+  new Script(lesson);
+  assert.match(lesson, /food\|fud[^\n]*book\|bʊk[^\n]*blood\|blʌd/, 'три звука сочетания OO');
   const sandbox = createContext({ window: {} });
   const load = path => runInContext(read(path), sandbox);
   load('codemirror/bundle.js');
