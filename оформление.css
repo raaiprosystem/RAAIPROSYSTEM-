@@ -461,7 +461,7 @@ body.экран-исходника { overflow: hidden; }
   white-space: pre;
 }
 
-[data-раскраска], [data-раскраска] #цвет-исходника, [data-раскраска] .cm-content { color: var(--код-синтаксис); }
+[data-раскраска], [data-раскраска] #цвет-исходника, [data-раскраска] .cm-content { color: var(--приглушённый); }
 .python-ошибка, .python-ошибка :is(.py, .own, .цвет-кода-function, .цвет-кода-variable, .цвет-кода-import) { color: var(--код-ошибка); }
 .строки-исходника { display: block; min-width: max-content; }
 .строка-исходника {

@@ -61,7 +61,7 @@ await краткийИтог(async () => {
   assert.ok(!hasColor(js, jsColors, '"file"', 'цвет-кода-import'), 'строка вызова не является импортом');
   const ts = 'const задача: () => number = () => 1;';
   assert.ok(hasColor(ts, palette.ranges('пример.ts', ts), 'задача', 'цвет-кода-function'), 'цвет функции TypeScript');
-  assert.ok(palette.ranges('пример.json', '{"значение": 1}').length === 0, 'корректный JSON');
+  assert.ok(palette.ranges('пример.json', '{"значение": 1}').every(part => part.classes !== 'python-ошибка'), 'корректный JSON');
   assert.ok(palette.ranges('пример.json', '{"значение":}').some(part => part.classes === 'python-ошибка'), 'ошибка JSON');
   assert.equal(palette.supported('README.md'), false, 'обычный текст');
 

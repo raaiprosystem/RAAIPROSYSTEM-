@@ -298,24 +298,23 @@
       editor?.sync();
       const code = field.value;
       const format = field.dataset.формат || 'python';
-      const file = field.dataset.файл;
+      const file = field.dataset.файл || (format === 'python' ? 'main.py' : '');
       if (version === code && lastFormat === format && lastFile === file) { sync(); return; }
       lastFormat = format;
       lastFile = file;
       version = code;
       card.hidden = true;
       const palette = window.ЦветаКода;
-      field.parentElement.toggleAttribute('data-раскраска', format === 'python' || palette.supported(file));
-      if (format !== 'python' || code.length > 100000) {
+      const language = format === 'двоичный' ? '' : palette.language(file, code);
+      const python = palette.pythonFile(language);
+      field.parentElement.toggleAttribute('data-раскраска', Boolean(language));
+      if (!python || code.length > 100000) {
         snapshot = { words: [], diagnostics: [], declarations: new Set() };
         const normalized = code.replace(/\r\n?/g, '\n');
-        const colors = format === 'python'
-          ? pythonRanges(analyze(normalized, window.RaaiPython.parser, false))
-          : palette.ranges(file, normalized);
-        draw(normalized, colors);
-        summary.textContent = format === 'python'
+        draw(normalized, palette.sourceRanges(file, normalized, language));
+        summary.textContent = python
           ? 'Интерактивная проверка доступна для кода до 100 000 символов.'
-          : format === 'текст' ? 'Проверка синтаксиса доступна для файлов Python.' : '';
+          : format !== 'двоичный' && !language && code.trim() ? palette.plainTextStatus : '';
         list.replaceChildren();
         sync();
         return;
@@ -356,6 +355,10 @@
   window.РазобратьPython = analyzeSource;
   window.ЦветаКода.pythonRanges = (code, snapshot) =>
     pythonRanges(snapshot || analyze(code, window.RaaiPython.parser, code.length <= 100000));
-  window.ЦветаКода.paint = paintRanges;
+  const palette = window.ЦветаКода;
+  palette.sourceRanges = (name, code, language = palette.language(name, code), snapshot) =>
+    palette.pythonFile(language) ? palette.pythonRanges(code, snapshot) : palette.ranges(name, code, language);
+  palette.plainTextStatus = 'Для этого формата нет подсветки синтаксиса. Файл открыт как обычный текст.';
+  palette.paint = paintRanges;
   window.УстановитьПроверкуPython = mount;
 })();

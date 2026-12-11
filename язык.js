@@ -216,6 +216,7 @@
   ["Не удалось прочитать или сохранить файлы на этом устройстве.",["Could not read or save files on this device.","无法在此设备上读取或保存文件。"]],
   ["Исходные байты сохранены. Файл можно скачать.",["Original file saved. You can download it.","原始文件已保存，可以下载。"]],
   ["Пропущено файлов",["Files skipped","已跳过的文件"]],
+  ["Для этого формата нет подсветки синтаксиса. Файл открыт как обычный текст.",["Syntax highlighting is unavailable for this format. The file is open as plain text.","此格式不支持语法高亮，文件已按纯文本打开。"]],
   ["Проверка синтаксиса доступна для файлов Python.",["Syntax checks are available for Python files.","语法检查适用于 Python 文件。"]],
   ["Открыть файл Python",["Open a Python file","打开 Python 文件"]],
   ["Выберите файл Python (.py, .pyw или .pyi).",["Choose a Python file (.py, .pyw or .pyi).","请选择 Python 文件（.py、.pyw 或 .pyi）。"]],

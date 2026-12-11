@@ -18,8 +18,43 @@ const jsParsers = new Map([
 jsParsers.set('mts', jsParsers.get('ts'));
 jsParsers.set('cts', jsParsers.get('ts'));
 
-const fileExtension = name => (name || '').split('.').pop().toLowerCase();
+const fileExtension = name => (name || '').split(/[\\/]/).pop().split('.').pop().toLowerCase();
 const pythonFile = name => ['py', 'pyw', 'pyi'].includes(fileExtension(name));
+function canDetectFromContents(name) {
+  const basename = (name || '').split(/[\\/]/).pop();
+  return !basename.slice(1).includes('.') || fileExtension(name) === 'txt';
+}
+
+function languageOf(name, code = '') {
+  const extension = fileExtension(name);
+  if (pythonFile(extension) || jsParsers.has(extension)) return extension;
+
+  if (!canDetectFromContents(name)) return '';
+  const sample = code.slice(0, 8192);
+  if (sample.startsWith('#!')) {
+    const shebang = sample.split('\n', 1)[0];
+    if (/\bpython(?:\d+(?:\.\d+)?)?(?:\s|$)/i.test(shebang)) return 'py';
+    if (/\b(?:node|nodejs)(?:\s|$)/i.test(shebang)) return 'js';
+    return '';
+  }
+  if (/^[ \t]*(?:(?:async[ \t]+)?def[ \t]+[_\p{L}][_\p{L}\p{N}]*\s*\([^)]*\)(?:[ \t]*->[^:\n]+)?[ \t]*:|from[ \t]+[_\p{L}.][_\p{L}\p{N}.]*[ \t]+import[ \t]+|if[ \t]+__name__[ \t]*==)/mu.test(sample)) return 'py';
+  if (/^[ \t]*(?:export[ \t]+)?(?:interface[ \t]+[$\w]+[ \t]*[<{]|type[ \t]+[$\w]+[ \t]*=)/m.test(sample)) return 'ts';
+  if (/^[ \t]*(?:export[ \t]+)?(?:(?:const|let|var)[ \t]+[$_\p{L}][$_\p{L}\p{N}]*[ \t]*=|(?:async[ \t]+)?function[ \t]+[$_\p{L}][$_\p{L}\p{N}]*\s*\(|import[ \t]+[^\n;]+\bfrom[ \t]+['"])/mu.test(sample)) return 'js';
+  if (/^\s*[{[]/.test(sample) && code.length <= 512 * 1024) {
+    try { JSON.parse(code); return 'json'; } catch { return ''; }
+  }
+  return '';
+}
+
+const syntaxNodes = new Set([
+  'as', 'async', 'await', 'break', 'case', 'catch', 'class', 'const', 'continue', 'delete',
+  'default', 'do', 'else', 'export', 'extends', 'finally', 'for', 'from', 'function', 'if',
+  'import', 'in', 'instanceof', 'let', 'new', 'of', 'return', 'static', 'super', 'switch',
+  'this', 'throw', 'try', 'typeof', 'var', 'void', 'while', 'yield', 'interface', 'type',
+  'implements', 'readonly', 'enum', 'declare', 'satisfies', 'keyof', 'infer',
+  'String', 'Number', 'BooleanLiteral', 'null', 'true', 'false', 'True', 'False', 'Null',
+  'ArithOp', 'CompareOp', 'LogicOp', 'BitOp', 'UpdateOp', 'Equals', 'Arrow',
+]);
 const functionNodes = new Set(['FunctionDeclaration', 'FunctionExpression', 'AmbientFunctionDeclaration']);
 const functionValues = new Set(['FunctionExpression', 'ArrowFunction']);
 
@@ -62,8 +97,7 @@ function identifierColor(node) {
   return '';
 }
 
-function fileColors(name, code) {
-  const extension = fileExtension(name);
+function fileColors(name, code, extension = languageOf(name, code)) {
   const parser = jsParsers.get(extension);
   if (!parser) return [];
   const tokens = [];
@@ -80,8 +114,10 @@ function fileColors(name, code) {
       if (from < to) errors.push({ from, to });
       return false;
     }
-    if (extension === 'json') return;
-    const classes = identifierColor(ref.node);
+    const role = extension === 'json'
+      ? (ref.name === 'PropertyName' ? 'own' : '')
+      : identifierColor(ref.node);
+    const classes = role || (syntaxNodes.has(ref.name) ? 'py' : '');
     if (classes) {
       tokens.push({ from: ref.from, to: ref.to, classes });
       return false;
@@ -93,7 +129,9 @@ function fileColors(name, code) {
 
 window.ЦветаКода = {
   pythonFile,
-  supported: name => pythonFile(name) || jsParsers.has(fileExtension(name)),
+  language: languageOf,
+  canDetectFromContents,
+  supported: (name, code) => Boolean(languageOf(name, code)),
   ranges: fileColors,
 };
 

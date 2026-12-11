@@ -23,7 +23,7 @@
   const proposed = panel.querySelector('[data-github-proposed]');
   const maxBytes = 512 * 1024;
   const shaPattern = /^[a-f0-9]{40}$/i;
-  const canStudy = (name, bytes) => window.ПросмотрКода.canStudy(name, bytes);
+  const canStudy = (name, bytes, contents) => window.ПросмотрКода.canStudy(name, bytes, contents);
   let active;
   let started = false;
 
@@ -159,10 +159,11 @@
       };
       preview.hidden = false;
       status.textContent = 'Открыт файл ' + name + '.';
-      if (canStudy(name, blob.size)) {
+      if (canStudy(name, blob.size, contents)) {
         const showLesson = fragment => window.ПросмотрКода.study({
           name, contents, session: state, fragment, openEditor,
-          catalog: [...state.entries.values()].filter(item => item.type === 'blob' && canStudy(item.path, item.size ?? 0)),
+          catalog: [...state.entries.values()].filter(item => item.type === 'blob'
+            && canStudy(item.path, item.size ?? 0, item.path === name ? contents : undefined)),
           open: file => {
             const target = state.entries.get(file);
             if (target) selectFile(state, target, undefined, true);

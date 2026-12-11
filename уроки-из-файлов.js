@@ -15,15 +15,15 @@
   const feedback = panel.querySelector('[data-feedback]');
   const previous = panel.querySelector('[data-previous]');
   const next = panel.querySelector('[data-next]');
-  const languages = new Set(['py', 'pyw', 'pyi', 'js', 'mjs', 'cjs', 'jsx', 'ts', 'mts', 'cts', 'tsx', 'json']);
   const ignored = /(^|\/)(?:\.git|__MACOSX|node_modules|\.venv|__pycache__|dist|build)(?:\/|$)/;
   const maxFile = 512 * 1024;
   const maxTotal = 6 * 1024 * 1024;
   const maxFiles = 100;
   const utf8 = new TextDecoder('utf-8', { fatal: true });
-  const extension = name => name.split('.').at(-1).toLowerCase();
-  const supported = name => !ignored.test(name) && languages.has(extension(name));
-  const isPython = name => /\.py(?:w|i)?$/i.test(name);
+  const supported = (name, code) => !ignored.test(name) && window.ЦветаКода.supported(name, code);
+  const canLoad = name => !ignored.test(name)
+    && (window.ЦветаКода.supported(name) || window.ЦветаКода.canDetectFromContents(name));
+  const isPython = file => window.ЦветаКода.pythonFile(file.language);
   const filename = name => name.split('/').at(-1);
   const number = value => String(value);
   let project = [];
@@ -35,7 +35,7 @@
     setImportedSource(() => {
       const file = project[fileIndex];
       if (!file) return undefined;
-      return isPython(file.name) ? file.lines.join('\n') : null;
+      return isPython(file) ? file.lines.join('\n') : null;
     });
   }).catch(() => {});
 
@@ -101,8 +101,10 @@
     const included = line => !range || (line >= range.first - 1 && line < range.last);
     const lines = text.split(/\r\n?|\n/);
     const steps = [];
-    const ext = extension(name);
-    if (ext === 'json') {
+    const palette = window.ЦветаКода;
+    const language = palette.language(name, text);
+    const python = palette.pythonFile(language);
+    if (language === 'json') {
       let data;
       try { data = JSON.parse(text); } catch { data = null; }
       if (data && typeof data === 'object' && !Array.isArray(data)) {
@@ -128,13 +130,13 @@
       const counts = new Map();
       for (const [line, raw] of lines.entries()) {
         const insideLiteral = state.quote && state.quote !== '*/';
-        const snippet = redactComments(raw, state, isPython(name));
+        const snippet = redactComments(raw, state, python);
         if (!included(line) || insideLiteral || !snippet) continue;
         const candidate = patterns.find(([, pattern]) => pattern.test(snippet));
         if (!candidate) continue;
         let [kind, pattern] = candidate;
         const match = snippet.match(pattern);
-        if (kind === 'call' && !isPython(name) && /\)\s*(?::[^{}]+)?\s*\{\s*$/.test(snippet)) kind = 'function';
+        if (kind === 'call' && !python && /\)\s*(?::[^{}]+)?\s*\{\s*$/.test(snippet)) kind = 'function';
         const used = counts.get(kind) || 0;
         if (used >= 18) continue;
         counts.set(kind, used + 1);
@@ -148,12 +150,12 @@
         ? { title: 'Выделенный код', line: range.first - 1, explanation: 'В выделенных строках нет отдельного шага разбора. Можно расширить выделение до целой конструкции.' }
         : { title: 'Чтение файла', line: 0, explanation: 'Разбор не распознал здесь знакомых конструкций. Вы можете выделить нужные строки в исходном коде.' });
     }
-    return { name, lines, steps };
+    return { name, lines, steps, language };
   }
 
   function findModule(current, specifier) {
     if (!specifier) return null;
-    const python = isPython(current.name);
+    const python = isPython(current);
     if (!python && !specifier.startsWith('.')) return null;
     const folder = current.name.split('/').slice(0, -1);
     const parts = python ? specifier.replace(/^\.+/, '').split('.') : specifier.split('/');
@@ -183,7 +185,7 @@
     const signature = document.createElement('code');
     signature.textContent = header;
     const explanation = ['Заголовок в файле: ', signature, '. '];
-    if (extension(file.name) !== 'py') return [...explanation, step.explanation];
+    if (!isPython(file)) return [...explanation, step.explanation];
     const indent = line => line.match(/^[\t ]*/)[0].replaceAll('\t', '        ').length;
     const level = indent(file.lines[step.line]);
     const body = new Set();
@@ -206,7 +208,7 @@
 
   function contextFor(file, step) {
     if (step.kind === 'import') {
-      const module = isPython(file.name)
+      const module = isPython(file)
         ? step.snippet.match(/^(?:from|import)\s+([\p{L}\p{N}_.]+)/u)?.[1]
         : step.snippet.match(/(?:\bfrom\s*|\brequire\s*\(\s*|^import\s*)['"]([^'"]+)['"]/u)?.[1];
       if (module) return { text: ' В этой строке подключается ' + module + '.', target: findModule(file, module) };
@@ -232,10 +234,14 @@
       const output = document.createDocumentFragment();
       const palette = window.ЦветаКода;
       const code = file.lines.join('\n');
-      const ranges = (palette.pythonFile(file.name)
-        ? palette.pythonRanges(code, file.pythonAnalysis)
-        : palette.ranges(file.name, code)).sort((a, b) => a.from - b.from);
-      reader.toggleAttribute('data-раскраска', palette.supported(file.name));
+      const language = file.language ?? palette.language(file.name, code);
+      const ranges = palette.sourceRanges(file.name, code, language, file.pythonAnalysis).sort((a, b) => a.from - b.from);
+      reader.toggleAttribute('data-раскраска', Boolean(language));
+      const status = reader.parentElement.previousElementSibling;
+      if (status?.hasAttribute('data-язык-исходника')) {
+        status.hidden = Boolean(language) || !code.trim();
+        status.textContent = status.hidden ? '' : palette.plainTextStatus;
+      }
       let offset = 0;
       let nextRange = 0;
       let active = [];
@@ -291,7 +297,7 @@
   window.ПросмотрКода = {
     show: (reader, name, text) => showSource(reader, sourceFile(name, text)),
     watchSelection,
-    canStudy: (name, bytes) => bytes <= maxFile && supported(name),
+    canStudy: (name, bytes, code) => bytes <= maxFile && supported(name, code),
     study(detail) {
       const show = () => panel.dispatchEvent(new CustomEvent('raaiprosystem:study-file', { detail }));
       if (document.getElementById('обучение').hidden) {
@@ -352,9 +358,10 @@
 
   function showDiagnostics(file) {
     diagnosticsItems.replaceChildren();
-    diagnosticsPanel.hidden = extension(file.name) !== 'py';
+    const code = file.lines.join('\n');
+    diagnosticsPanel.hidden = !isPython(file);
     if (diagnosticsPanel.hidden) return;
-    const analysis = file.pythonAnalysis ??= window.РазобратьPython(file.lines.join('\n'));
+    const analysis = file.pythonAnalysis ??= window.РазобратьPython(code);
     if (!analysis) {
       diagnosticsSummary.textContent = 'Проверка Python доступна для исходников до 100 000 символов.';
       return;
@@ -472,6 +479,7 @@
       try {
         const text = await read();
         if (text.includes('\0')) throw Error('двоичный файл');
+        if (!supported(name, text)) { skip(name, 'формат не поддерживается'); return; }
         const file = buildFile(name, text);
         loaded.push(file);
         total += size;
@@ -481,13 +489,13 @@
     }
     for (const file of selected) {
       if (request !== loadId) return;
-      if (extension(file.name) === 'zip') {
+      if (/\.zip$/i.test(file.name)) {
         try {
           const { unpack } = await import('./zip.js');
-          await unpack(file, (name, size, read) => add(name, size, async () => utf8.decode(await read())), skip, supported);
+          await unpack(file, (name, size, read) => add(name, size, async () => utf8.decode(await read())), skip, canLoad);
         }
         catch (error) { skip(file.name, error.message || 'не удалось прочитать ZIP'); }
-      } else if (supported(file.name)) {
+      } else if (canLoad(file.name)) {
         await add(file.name, file.size, async () => utf8.decode(await file.arrayBuffer()));
       } else {
         skip(file.name, 'формат не поддерживается');
