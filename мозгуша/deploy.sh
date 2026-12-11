@@ -4,7 +4,7 @@ set -eu
 domain=raaiprosystem-mozgusha.duckdns.org
 reference=raaiprosystem.duckdns.org
 port=18763
-https_port=8443
+https_port=28443
 app=/opt/mozgusha
 site=/etc/nginx/sites-enabled/mozgusha.conf
 unit=/etc/systemd/system/mozgusha.service
