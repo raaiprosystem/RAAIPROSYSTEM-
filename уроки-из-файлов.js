@@ -401,6 +401,13 @@
     diagnosticsItems.replaceChildren();
     diagnosticsPanel.hidden = extension(file.name) !== 'py';
     if (diagnosticsPanel.hidden) return;
+    import('./мозгуша/клиент.js')
+      .then(({ mountMozgusha }) => {
+        if (project[fileIndex] === file) {
+          mountMozgusha(diagnosticsPanel, () => file.lines.join('\n'), file);
+        }
+      })
+      .catch(() => {});
     const analysis = file.pythonAnalysis ??= window.РазобратьPython(file.lines.join('\n'));
     if (!analysis) {
       diagnosticsSummary.textContent = 'Проверка Python доступна для исходников до 100 000 символов.';
