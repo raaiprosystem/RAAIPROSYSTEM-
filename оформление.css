@@ -318,11 +318,62 @@ body.экран-исходника { overflow: hidden; }
 .транскрипция-термина { display: inline-block; margin-inline-end: .6rem; }
 
 #пространства-редактора {
-  padding: 8px 12px;
-  border-bottom: 1px solid var(--контур);
+  position: fixed;
+  inset: 0 auto 0 0;
+  box-sizing: border-box;
+  width: min(390px, calc(100vw - 24px));
+  height: 100dvh;
+  max-width: none;
+  max-height: none;
+  margin: 0;
+  padding: max(16px, env(safe-area-inset-top)) 14px max(16px, env(safe-area-inset-bottom));
+  overflow: auto;
+  overscroll-behavior: contain;
+  color: var(--текст);
+  background: linear-gradient(160deg, #0b4770, #072c51 42%, #061f3d);
+  border: 1px solid var(--контур);
+  border-radius: 0 20px 20px 0;
+  box-shadow: inset 0 1px 5px #8ee8ff48, 5px 0 24px #031b36;
   overflow-wrap: anywhere;
 }
-#пространства-редактора select { max-width: 100%; }
-#пространства-редактора ul { list-style: none; margin: 0; padding-inline-start: 1em; }
-#пространства-редактора button[aria-current="true"] { border-color: var(--лайм); }
+#пространства-редактора::backdrop { background: #04152b83; }
+.шапка-проводника { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.шапка-проводника h2 { margin: 0; }
+.действия-проводника { display: flex; flex-wrap: wrap; gap: 8px; margin-block: 10px; }
+.шапка-проводника button, .действия-проводника button { margin: 0; }
+#дерево-пространства {
+  --indent-size: 15px;
+  --indent-guide-color: var(--контур);
+  --indent-guide-width: 1px;
+  --sl-spacing-x-small: 4px;
+  --sl-spacing-small: 6px;
+  --sl-font-size-medium: 1rem;
+  --sl-color-neutral-600: var(--приглушённый);
+  --sl-color-neutral-700: var(--текст);
+  --sl-color-neutral-50: #18476e;
+  --sl-color-primary-600: var(--лайм);
+  --sl-color-primary-50: #164363;
+  --sl-color-neutral-0: #0a3153;
+  --sl-focus-ring: 2px solid #90e9ff;
+  --sl-transition-fast: 150ms;
+  display: block;
+  margin-block: 12px;
+}
+#дерево-пространства sl-tree-item::part(item) { min-height: 36px; border-radius: 6px; }
+#дерево-пространства sl-tree-item::part(label) { overflow-wrap: anywhere; min-width: 0; }
+#дерево-пространства sl-tree-item[data-тип="папка"]::part(label)::before,
+#дерево-пространства sl-tree-item[data-тип="файл"]::part(label)::before {
+  content: "";
+  display: inline-block;
+  flex: 0 0 auto;
+  width: 12px;
+  height: 10px;
+  margin-inline-end: 7px;
+  border: 1px solid #8adfff;
+  border-radius: 2px;
+}
+#дерево-пространства sl-tree-item[data-тип="папка"]::part(label)::before {
+  background: #8adfff45;
+}
+#дерево-пространства sl-tree-item[data-тип="файл"]::part(label)::before { width: 8px; height: 12px; }
 #панель-исходника[data-формат="двоичный"] .слои-исходника { display: none; }

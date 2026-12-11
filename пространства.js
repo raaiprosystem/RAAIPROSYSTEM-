@@ -1,10 +1,12 @@
+import './vendor/shoelace-tree.js';
 import { база, состояние, черновикГотов } from './хранение.js';
 
 const byId = id => document.getElementById(id);
 const input = byId('файл-редактора');
 const field = byId('вводкода');
 const panel = byId('пространства-редактора');
-const select = byId('выбор-пространства');
+const fileButton = byId('кнопка-файла-редактора');
+const upload = byId('загрузить-файлы-редактора');
 const tree = byId('дерево-пространства');
 const status = byId('состояние-файла-редактора');
 const download = byId('скачать-файл-редактора');
@@ -70,51 +72,83 @@ async function makeFile(path, blob) {
   };
 }
 
+function makeItem(name) {
+  const item = document.createElement('sl-tree-item');
+  item.textContent = name;
+  item.setAttribute('data-оригинал', '');
+  return item;
+}
+
 function renderTree() {
   tree.replaceChildren();
-  if (!active) return;
-  const branches = new Map([['', tree]]);
-  for (const path of [...(active.folders || []), ...active.paths]) {
-    const parts = path.split('/');
-    const name = parts.pop();
-    let prefix = '';
-    for (const folder of parts) {
-      const list = branches.get(prefix);
-      prefix += folder + '/';
-      if (branches.has(prefix)) continue;
-      const item = document.createElement('li');
-      const details = document.createElement('details');
-      details.open = Boolean(opened?.path.startsWith(prefix));
-      const summary = document.createElement('summary');
-      summary.textContent = folder + '/';
-      summary.setAttribute('data-оригинал', '');
-      const children = document.createElement('ul');
-      details.append(summary, children);
-      item.append(details);
-      list.append(item);
-      branches.set(prefix, children);
+  byId('пустой-проводник').hidden = spaces.size > 0;
+  byId('вернуться-в-черновик').hidden = !active;
+  for (const space of spaces.values()) {
+    const root = makeItem(space.name);
+    root.dataset.тип = 'папка';
+    root.title = space.name;
+    const projectIsOpen = space.id === active?.id;
+    const build = () => {
+      const branches = new Map([['', root]]);
+      const paths = [...(space.folders || []), ...space.paths];
+      for (const path of paths) {
+        const parts = path.split('/');
+        const name = parts.pop();
+        let prefix = '';
+        for (const folder of parts) {
+          const parent = branches.get(prefix);
+          prefix += folder + '/';
+          if (branches.has(prefix)) continue;
+          const item = makeItem(folder);
+          item.dataset.тип = 'папка';
+          item.expanded = projectIsOpen && Boolean(opened?.path.startsWith(prefix));
+          parent.append(item);
+          branches.set(prefix, item);
+        }
+        if (!name) continue;
+        const item = makeItem(name);
+        item.dataset.тип = 'файл';
+        item.title = path;
+        item.dataset.путь = path;
+        item.dataset.проект = space.id;
+        item.selected = projectIsOpen && opened?.path === path;
+        branches.get(prefix).append(item);
+      }
+    };
+    if (projectIsOpen) {
+      build();
+      root.expanded = true;
+    } else {
+      root.lazy = true;
+      root.addEventListener('sl-lazy-load', () => {
+        build();
+        root.lazy = false;
+        root.expanded = true;
+      }, { once: true });
     }
-    if (!name) continue;
-    const item = document.createElement('li');
-    const button = document.createElement('button');
-    button.type = 'button';
-    button.textContent = name;
-    button.title = path;
-    button.setAttribute('data-оригинал', '');
-    if (path === opened?.path) button.setAttribute('aria-current', 'true');
-    button.addEventListener('click', () => openSpace(active.id, path).catch(reportFailure));
-    item.append(button);
-    branches.get(prefix).append(item);
+    tree.append(root);
   }
 }
+
+tree.addEventListener('sl-selection-change', async event => {
+  const [item] = event.detail.selection;
+  if (!item || item.dataset.тип !== 'файл') return;
+  const { проект, путь } = item.dataset;
+  if (active?.id === проект && opened?.path === путь) return;
+  try {
+    await openSpace(проект, путь);
+    if (opened?.format !== 'двоичный') panel.close();
+  } catch {
+    reportFailure();
+  }
+});
 
 function show(next, file) {
   if (!active && next) draft = состояние();
   const previousFile = active?.id + '/' + opened?.path;
   active = next;
   opened = file;
-  select.value = active?.id || '';
-  try { localStorage.setItem(activeKey, select.value); } catch {}
+  try { localStorage.setItem(activeKey, active?.id || ''); } catch {}
   loading = true;
   try {
     const snapshot = active
@@ -159,9 +193,7 @@ async function openSpace(id, path) {
 
 function addSpace(space) {
   spaces.set(space.id, space);
-  const option = new Option(space.name, space.id);
-  option.setAttribute('data-оригинал', '');
-  select.add(option);
+
 }
 
 async function importFiles(files) {
@@ -234,30 +266,38 @@ const ready = (async () => {
   let id;
   try { id = localStorage.getItem(activeKey); } catch {}
   if (spaces.has(id)) {
-    panel.open = true;
     await openSpace(id);
+  } else {
+    renderTree();
   }
 })();
 ready.catch(reportFailure);
 
-byId('кнопка-файла-редактора').addEventListener('click', () => input.click());
+fileButton.addEventListener('click', () => {
+  panel.showModal();
+  fileButton.setAttribute('aria-expanded', 'true');
+});
+panel.addEventListener('close', () => fileButton.setAttribute('aria-expanded', 'false'));
+upload.addEventListener('click', () => input.click());
+byId('вернуться-в-черновик').addEventListener('click', async () => {
+  await openSpace('');
+  panel.close();
+});
 input.addEventListener('change', async () => {
   const files = [...input.files];
   input.value = '';
   if (!files.length) return;
-  panel.open = true;
   report(localize('Загружаем файлы…'));
-  byId('кнопка-файла-редактора').disabled = true;
+  upload.disabled = true;
   try {
     await ready;
     await importFiles(files);
   } catch {
     reportFailure();
   } finally {
-    byId('кнопка-файла-редактора').disabled = false;
+    upload.disabled = false;
   }
 });
-select.addEventListener('change', () => openSpace(select.value).catch(reportFailure));
 field.addEventListener('input', () => {
   if (loading || !opened || opened.format === 'двоичный') return;
   const id = active.id;

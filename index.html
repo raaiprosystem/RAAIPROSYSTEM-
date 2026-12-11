@@ -10,7 +10,7 @@
     <button type="button" id="кнопка-мозгуши" data-подокно aria-controls="мозгуша-подокно" aria-expanded="false">Мозгуша</button>
     <button type="button" id="кнопка-языка" class="primary" data-подокно aria-controls="выбор-языка" aria-expanded="false" aria-label="Язык приложения">RU</button>
     <button type="button" id="кнопка-цветов" data-подокно aria-controls="цвета-редактора" aria-expanded="false" aria-label="Цвета кода" title="Цвета кода"><span aria-hidden="true">Цвета</span></button>
-    <button type="button" id="кнопка-файла-редактора" title="Открыть файлы" hidden>Файл</button>
+    <button type="button" id="кнопка-файла-редактора" aria-haspopup="dialog" aria-controls="пространства-редактора" aria-expanded="false" title="Открыть файлы" hidden>Файл</button>
   </div>
   <div id="выбор-языка" class="подокно" role="group" aria-labelledby="кнопка-языка" hidden>
     <div class="языки"><button type="button" data-язык="ru" aria-label="Русский">RU</button><button type="button" data-язык="en" aria-label="Английский">EN</button><button type="button" data-язык="zh" aria-label="Китайский">中文</button></div>
@@ -18,7 +18,21 @@
   <div id="цвета-редактора" class="подокно" role="region" aria-labelledby="кнопка-цветов" data-цвета-кода hidden></div>
   <div id="мозгуша-подокно" class="подокно" role="region" aria-labelledby="кнопка-мозгуши" hidden></div>
 </div>
-<div class="экран" id="редактор"><section id="переводчик" class="панель"><div hidden><select id="целевой"><option value="ru">RU</option><option value="en">EN</option><option value="zh">中文</option></select></div><div class="кодовая-панель" id="панель-исходника"><div class="имя-файла"><span id="имя-файла-редактора" data-оригинал>main.py</span><button type="button" class="разворот" id="развернуть-исходник" aria-label="Развернуть редактор" aria-pressed="false" title="Развернуть редактор">⛶</button></div><details id="пространства-редактора"><summary>Рабочее пространство</summary><label>Проект <select id="выбор-пространства"><option value="">Черновик</option></select></label><ul id="дерево-пространства"></ul><button type="button" id="скачать-файл-редактора" hidden>Скачать файл</button><p id="состояние-файла-редактора" role="status" hidden></p></details><div class="слои-исходника"><pre id="цвет-исходника" aria-hidden="true"></pre><textarea id="вводкода" spellcheck="false" aria-label="Исходный код"></textarea></div><div class="проверка-исходника">
+<dialog id="пространства-редактора" aria-labelledby="заголовок-проводника">
+  <header class="шапка-проводника">
+    <h2 id="заголовок-проводника">Файлы</h2>
+    <form method="dialog"><button type="submit" aria-label="Закрыть файлы" title="Закрыть файлы">×</button></form>
+  </header>
+  <div class="действия-проводника">
+    <button type="button" class="primary" id="загрузить-файлы-редактора">Загрузить файлы</button>
+    <button type="button" id="вернуться-в-черновик" hidden>Код без проекта</button>
+  </div>
+  <p id="пустой-проводник">Загрузите файлы или ZIP, чтобы увидеть папки и файлы.</p>
+  <sl-tree id="дерево-пространства" aria-label="Папки и файлы" selection="leaf"></sl-tree>
+  <button type="button" id="скачать-файл-редактора" hidden>Скачать файл</button>
+  <p id="состояние-файла-редактора" role="status" hidden></p>
+</dialog>
+<div class="экран" id="редактор"><section id="переводчик" class="панель"><div hidden><select id="целевой"><option value="ru">RU</option><option value="en">EN</option><option value="zh">中文</option></select></div><div class="кодовая-панель" id="панель-исходника"><div class="имя-файла"><span id="имя-файла-редактора" data-оригинал>main.py</span><button type="button" class="разворот" id="развернуть-исходник" aria-label="Развернуть редактор" aria-pressed="false" title="Развернуть редактор">⛶</button></div><div class="слои-исходника"><pre id="цвет-исходника" aria-hidden="true"></pre><textarea id="вводкода" spellcheck="false" aria-label="Исходный код"></textarea></div><div class="проверка-исходника">
 <p data-python-status aria-live="polite"></p>
 <div data-python-errors></div>
 <div class="панель карточка-проверки-python" data-python-word hidden></div>
