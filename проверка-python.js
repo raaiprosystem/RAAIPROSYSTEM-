@@ -80,6 +80,7 @@
   function analyze(code, parser, check = true) {
     const tree = parser.parse(code);
     const errors = check ? grammarErrors(tree) : [];
+    const suggest = check && code.length <= 100000;
     const words = [];
     const syntax = [];
     const hidden = [];
@@ -142,7 +143,7 @@
       const end = delimiter === -1 ? code.length : delimiter;
       if (diagnosedLines.has(start)) continue;
       diagnosedLines.add(start);
-      const fix = diagnosedLines.size <= 12 ? correctionFor(code, parser, errors, start, end, words) : null;
+      const fix = suggest && diagnosedLines.size <= 12 ? correctionFor(code, parser, errors, start, end, words) : null;
       const at = fix?.from ?? error.from;
       const word = derived.find(item => !item.colorOnly && item.from <= at && at < item.to);
       const from = word?.from ?? (at === end && at > start ? at - 1 : at);
@@ -154,15 +155,22 @@
       diagnostics.push({ from, to: Math.min(code.length, to), word: word?.text || '', fix, message });
       if (diagnostics.length >= 30) break;
     }
-    if (!errors.length && declarations.size < 350) {
+    if (suggest && !errors.length && declarations.size < 350) {
+      const guesses = new Map();
+      const callable = new Set(['print', 'input', 'range', 'len', 'list', 'dict', 'str', 'int', ...declarations]);
       for (const word of words) {
         if (word.fixed || word.declared || word.imported || word.property || declarations.has(word.text.normalize('NFKC'))) continue;
         const lineStart = code.lastIndexOf('\n', word.from - 1) + 1;
         if (/^\s*(?:from|import)\b/u.test(code.slice(lineStart, word.from))) continue;
         const call = /^\s*\(/u.test(code.slice(word.to));
-        const pool = [...declarations, ...(call ? ['print', 'input', 'range', 'len', 'list', 'dict', 'str', 'int'] : [])];
-        const explicit = call && equivalent.get(word.text) === 'print' ? 'print' : '';
-        const similar = explicit ? [explicit] : [...new Set(pool)].filter(name => word.text.length >= 3 && oneEdit(word.text, name));
+        if (word.text.length < 3) continue;
+        const key = Number(call) + word.text;
+        let similar = guesses.get(key);
+        if (!similar) {
+          const pool = call ? callable : declarations;
+          similar = call && equivalent.get(word.text) === 'print' ? ['print'] : [...pool].filter(name => oneEdit(word.text, name));
+          guesses.set(key, similar);
+        }
         if (similar.length !== 1) continue;
         diagnostics.push({
           from: word.from, to: word.to, word: word.text, hint: true,
@@ -196,7 +204,7 @@
 
   function analyzeSource(code) {
     const parser = window.RaaiPython?.parser;
-    return parser && code.length <= 100000 ? analyze(code, parser) : null;
+    return parser ? analyze(code, parser) : null;
   }
 
   function pythonRanges(snapshot) {
@@ -318,9 +326,7 @@
       version = code;
       if (!analysis) {
         snapshot = { words: [], diagnostics: [], declarations: new Set() };
-        summary.textContent = python
-          ? 'Интерактивная проверка доступна для кода до 100 000 символов.'
-          : format !== 'двоичный' && !language && code.trim() ? palette.plainTextStatus : '';
+        summary.textContent = format !== 'двоичный' && !language && code.trim() ? palette.plainTextStatus : '';
         list.replaceChildren();
         sync();
         return;
@@ -328,7 +334,7 @@
       snapshot = analysis;
       const { diagnostics } = snapshot;
       const count = diagnostics.filter(item => !item.hint).length;
-      summary.textContent = count ? 'Синтаксис · ошибки: ' + count : diagnostics.length ? 'Возможные опечатки: ' + diagnostics.length : 'Синтаксис · ошибок не найдено';
+      summary.textContent = !code.trim() ? 'Введите или откройте код для проверки.' : count ? 'Синтаксис · ошибки: ' + count : diagnostics.length ? 'Возможные опечатки: ' + diagnostics.length : 'Синтаксис · ошибок не найдено';
       list.replaceChildren(...diagnostics.map(item => {
         const { line } = item;
         return button('Строка ' + line + (item.word ? ' · ' + item.word : ''), () => {
@@ -358,6 +364,7 @@
 
   window.ПодсветитьPython = paintPython;
   window.РазобратьPython = analyzeSource;
+  if (!window.ЦветаКода) return;
   window.ЦветаКода.pythonRanges = (code, snapshot) =>
     pythonRanges(snapshot || analyze(code, window.RaaiPython.parser, code.length <= 100000));
   const palette = window.ЦветаКода;

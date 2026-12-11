@@ -4,6 +4,8 @@ import { база, состояние, черновикГотов } from './хр
 const byId = id => document.getElementById(id);
 const input = byId('файл-редактора');
 const field = byId('вводкода');
+const saveCopy = byId('сохранить-копию-редактора');
+const closeFile = byId('закрыть-файл-редактора');
 const panel = byId('пространства-редактора');
 const fileButton = byId('кнопка-файла-редактора');
 const upload = byId('загрузить-файлы-редактора');
@@ -237,7 +239,8 @@ function show(next, file) {
     if (previousFile !== active?.id + '/' + opened?.path) {
       window.dispatchEvent(new Event('raaiprosystem:файл-редактора'));
     }
-    byId('перевести').disabled = field.dataset.формат !== 'python';
+    closeFile.hidden = !opened;
+    byId('перевести').disabled = field.dataset.формат === 'двоичный';
     byId('изурока').disabled = Boolean(active);
     report(file?.format === 'двоичный' ? localize('Исходные байты сохранены. Файл можно скачать.') : '');
     renderTree();
@@ -435,13 +438,22 @@ field.addEventListener('input', () => {
   const key = fileKey(id, file.path);
   storage('readwrite', store => store.put(file, key)).catch(reportFailure);
 });
-download.addEventListener('click', () => {
-  if (!picked) return;
-  const { file } = picked;
-  const url = URL.createObjectURL(file.blob);
+function downloadCopy(blob, path) {
+  const url = URL.createObjectURL(blob);
   const link = document.createElement('a');
   link.href = url;
-  link.download = file.path.split('/').pop();
+  link.download = path.split('/').pop();
   link.click();
   setTimeout(() => URL.revokeObjectURL(url), 30000);
+}
+download.addEventListener('click', () => {
+  if (picked) downloadCopy(picked.file.blob, picked.file.path);
+});
+saveCopy.addEventListener('click', () => {
+  const blob = opened?.format === 'двоичный' ? opened.blob : new Blob([field.value], { type: 'text/plain;charset=utf-8' });
+  downloadCopy(blob, opened?.path || byId('имя-файла-редактора').textContent || 'main.py');
+});
+closeFile.addEventListener('click', () => {
+  navigation++;
+  show(undefined, undefined);
 });
