@@ -7,6 +7,8 @@ const field = byId('вводкода');
 const panel = byId('пространства-редактора');
 const fileButton = byId('кнопка-файла-редактора');
 const upload = byId('загрузить-файлы-редактора');
+const githubButton = byId('показать-github-редактора');
+const localButton = byId('показать-локальные-файлы');
 const tree = byId('дерево-пространства');
 const status = byId('состояние-файла-редактора');
 const download = byId('скачать-файл-редактора');
@@ -278,6 +280,15 @@ fileButton.addEventListener('click', () => {
   fileButton.setAttribute('aria-expanded', 'true');
 });
 panel.addEventListener('close', () => fileButton.setAttribute('aria-expanded', 'false'));
+function showSource(github) {
+  byId('уроки-github').hidden = !github;
+  byId('локальные-файлы-редактора').hidden = github;
+  githubButton.setAttribute('aria-expanded', String(github));
+  localButton.setAttribute('aria-expanded', String(!github));
+}
+
+githubButton.addEventListener('click', () => showSource(true));
+localButton.addEventListener('click', () => showSource(false));
 upload.addEventListener('click', () => input.click());
 byId('вернуться-в-черновик').addEventListener('click', async () => {
   await openSpace('');
@@ -287,6 +298,7 @@ input.addEventListener('change', async () => {
   const files = [...input.files];
   input.value = '';
   if (!files.length) return;
+  showSource(false);
   report(localize('Загружаем файлы…'));
   upload.disabled = true;
   try {

@@ -118,7 +118,15 @@
           }
         }));
         lesson.hidden = false;
-        lesson.onclick = showLesson;
+        lesson.onclick = () => {
+          panel.closest('dialog').close();
+          if (document.getElementById('обучение').hidden) {
+            window.addEventListener('hashchange', showLesson, { once: true });
+            location.hash = 'обучение';
+          } else {
+            showLesson();
+          }
+        };
         if (openInLesson) showLesson();
       }
     } catch (error) {
