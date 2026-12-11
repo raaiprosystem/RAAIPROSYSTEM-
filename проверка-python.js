@@ -298,18 +298,37 @@
       else overlay.replaceChildren(fragment, '\n');
     }
     let lastFormat;
+    let lastFile;
     function refresh() {
       editor?.sync();
       const code = field.value;
       const format = field.dataset.формат || 'python';
-      if (version === code && lastFormat === format) { sync(); return; }
+      const file = field.dataset.файл;
+      if (version === code && lastFormat === format && lastFile === file) { sync(); return; }
       lastFormat = format;
+      lastFile = file;
       version = code;
       card.hidden = true;
       if (format !== 'python' || code.length > 100000) {
         snapshot = { words: [], diagnostics: [], declarations: new Set() };
-        if (editor) editor.colors([]);
-        else overlay.textContent = code + '\n';
+        const colors = format === 'текст'
+          ? window.ПросмотрКода?.colors(file, code.replace(/\r\n?/g, '\n')) || []
+          : [];
+        if (editor) editor.colors(colors);
+        else {
+          const normalized = code.replace(/\r\n?/g, '\n');
+          overlay.replaceChildren();
+          let offset = 0;
+          for (const { from, to, classes } of colors) {
+            overlay.append(normalized.slice(offset, from));
+            const part = document.createElement('span');
+            part.className = classes;
+            part.textContent = normalized.slice(from, to);
+            overlay.append(part);
+            offset = to;
+          }
+          overlay.append(normalized.slice(offset) + '\n');
+        }
         summary.textContent = format === 'python'
           ? 'Интерактивная проверка доступна для кода до 100 000 символов.'
           : format === 'текст' ? 'Проверка синтаксиса доступна для файлов Python.' : '';

@@ -5,20 +5,12 @@
   const status = panel.querySelector('[role=status]');
   const workspace = panel.querySelector('[data-workspace]');
   const files = panel.querySelector('[data-files]');
-  const jump = panel.querySelector('[data-jump]');
   const title = panel.querySelector('h3');
   const explanation = panel.querySelector('[data-explanation]');
   const source = panel.querySelector('code');
   const diagnosticsPanel = panel.querySelector('[data-lesson-diagnostics]');
   const diagnosticsSummary = diagnosticsPanel.querySelector('summary');
   const diagnosticsItems = diagnosticsPanel.querySelector('ul');
-  const glossary = panel.querySelector('[data-glossary]');
-  const glossaryItems = glossary.querySelector('ul');
-  const glossaryStatus = glossary.querySelector('p');
-  const translation = panel.querySelector('[data-lesson-translation]');
-  const targetLanguage = translation.querySelector('select');
-  const translatedView = translation.querySelector('pre');
-  const translatedStatus = translation.querySelector('p');
   const question = panel.querySelector('[data-question]');
   const choices = panel.querySelector('[data-choices]');
   const feedback = panel.querySelector('[data-feedback]');
@@ -105,7 +97,8 @@
     return snippet.trim();
   }
 
-  function buildFile(name, text) {
+  function buildFile(name, text, range) {
+    const included = line => !range || (line >= range.first - 1 && line < range.last);
     const lines = text.split(/\r\n?|\n/);
     const steps = [];
     const lineContext = [];
@@ -126,6 +119,7 @@
         };
         for (const [key, value] of Object.entries(data).slice(0, 40)) {
           const line = lines.findIndex(row => row.includes(JSON.stringify(key) + ':') || row.includes(JSON.stringify(key) + ' :'));
+          if (!included(Math.max(0, line))) continue;
           const detail = value && typeof value === 'object' ? Object.keys(value).slice(0, 8).join(', ') : JSON.stringify(value);
           steps.push({ title: key, line: Math.max(0, line), explanation: meanings[key] || 'Поле конфигурации ' + key + '.', detail: detail?.slice(0, 220), key, value, kind: 'config' });
         }
@@ -137,7 +131,7 @@
         lineContext.push(state.quote);
         const insideLiteral = state.quote && state.quote !== '*/';
         const snippet = redactComments(raw, state, ext === 'py');
-        if (insideLiteral || !snippet) continue;
+        if (!included(line) || insideLiteral || !snippet) continue;
         const candidate = patterns.find(([, pattern]) => pattern.test(snippet));
         if (!candidate) continue;
         let [kind, pattern] = candidate;
@@ -152,7 +146,9 @@
       steps.sort((a, b) => priority.indexOf(a.kind) - priority.indexOf(b.kind) || a.line - b.line);
     }
     if (!steps.length) {
-      steps.push({ title: 'Чтение файла', line: 0, explanation: 'Разбор не распознал здесь знакомых конструкций. Выберите строку в поле «К строке», чтобы прочитать нужный фрагмент.' });
+      steps.push(range
+        ? { title: 'Выделенный код', line: range.first - 1, explanation: 'В выделенных строках нет отдельного шага разбора. Можно расширить выделение до целой конструкции.' }
+        : { title: 'Чтение файла', line: 0, explanation: 'Разбор не распознал здесь знакомых конструкций. Вы можете выделить нужные строки в исходном коде.' });
     }
     return { name, lines, steps, lineContext };
   }
@@ -308,42 +304,141 @@
   }
 
 
-  function showGlossary(words) {
-    glossaryItems.replaceChildren();
-    for (const word of words) {
-      const match = window.СловарьДляКода?.(word);
-      if (!match) continue;
-      const item = document.createElement('li');
-      const lang = /\p{Script=Han}/u.test(word) ? 'zh-CN' : /\p{Script=Cyrillic}/u.test(word) ? 'ru-RU' : 'en-US';
-      const text = document.createElement('span');
-      text.textContent = word + ' · ' + [match.ru, match.en, match.zh].filter(meaning => meaning && meaning !== word).join(' · ');
-      const audio = document.createElement('button');
-      audio.type = 'button';
-      audio.textContent = '🔊';
-      audio.setAttribute('aria-label', 'Озвучить ' + word);
-      audio.onclick = () => window.ПроизнестиСловоКода?.(word, lang, glossaryStatus);
-      item.append(text, audio);
-      glossaryItems.append(item);
-      if (glossaryItems.children.length >= 15) break;
+  function sourceFile(name, text) {
+    const lines = text.split(/\r\n?|\n/);
+    const lineContext = [];
+    const ext = extension(name);
+    if (languages.has(ext) && ext !== 'json') {
+      const state = { quote: '' };
+      for (const line of lines) {
+        lineContext.push(state.quote);
+        redactComments(line, state, ext === 'py');
+      }
     }
-    glossaryStatus.textContent = glossaryItems.childElementCount ? '' : 'Для слов в этом фрагменте нет перевода в локальном словаре.';
+    return { name, lines, lineContext };
   }
 
-  function showSource(file, index, rangeStart = Math.max(0, index - 2)) {
-    const end = Math.min(file.lines.length, index + 7);
-    source.replaceChildren();
-    for (let i = rangeStart; i < end; i++) {
-      const row = document.createElement(i === index ? 'mark' : 'span');
-      row.append(number(i + 1).padStart(4, ' ') + '  ');
-      colorLine(row, file, i, file.lines[i].slice(0, 1200));
-      if (i !== rangeStart) source.append('\n');
-      source.append(row);
+  const visibleFile = new WeakMap();
+  function showSource(reader, file, current) {
+    if (visibleFile.get(reader) !== file) {
+      const output = document.createDocumentFragment();
+      const digits = String(file.lines.length).length;
+      reader.style.setProperty('--разряды-строк', digits);
+      for (const [index, line] of file.lines.entries()) {
+        const row = document.createElement('span');
+        row.className = 'строка-исходника';
+        row.dataset.line = index + 1;
+        if (languages.has(extension(file.name))) colorLine(row, file, index, line);
+        else row.textContent = line;
+        output.append(row);
+      }
+      reader.replaceChildren(output);
+      visibleFile.set(reader, file);
+      reader.parentElement.scrollTo(0, 0);
     }
-    jump.value = number(index + 1);
-    const words = new Set([...source.querySelectorAll('span.py, span.own, span[class^="цвет-кода-"]')].map(part => part.textContent).filter(text => /^[\p{ID_Start}_$][\p{ID_Continue}$]*$/u.test(text)));
-    for (const match of file.lines[index].matchAll(/[\p{ID_Start}_$][\p{ID_Continue}$]*/gu)) words.add(match[0]);
-    showGlossary(words);
+    reader.querySelector('[aria-current]')?.removeAttribute('aria-current');
+    if (current !== undefined) reader.children[current]?.setAttribute('aria-current', 'true');
   }
+
+  function watchSelection(reader, change) {
+    let selected;
+    const set = value => {
+      selected = value;
+      change(Boolean(value));
+    };
+    reader.addEventListener('pointerdown', () => set(undefined));
+    document.addEventListener('selectionchange', () => {
+      const selection = document.getSelection();
+      if (!selection?.rangeCount || !reader.contains(selection.anchorNode) || !reader.contains(selection.focusNode)) return;
+      if (selection.isCollapsed) return;
+      const range = selection.getRangeAt(0);
+      const row = node => (node.nodeType === Node.ELEMENT_NODE ? node : node.parentElement).closest('[data-line]');
+      const start = row(range.startContainer);
+      const end = row(range.endContainer);
+      if (!start || !end) return;
+      const prefix = range.cloneRange();
+      prefix.setStart(end, 0);
+      const first = Number(start.dataset.line);
+      const last = Number(end.dataset.line) - (end !== start && !prefix.toString() ? 1 : 0);
+      const file = visibleFile.get(reader);
+      if (file) set({ first, last, text: file.lines.slice(first - 1, last).join('\n') });
+    });
+    return { get: () => selected, reset: () => set(undefined) };
+  }
+
+  function colors(name, code) {
+    const ext = extension(name || '');
+    if (!languages.has(ext) || ext === 'py' || ext === 'json') return [];
+    const file = sourceFile(name, code);
+    const parts = [];
+    const row = document.createElement('span');
+    let offset = 0;
+    for (const [index, line] of file.lines.entries()) {
+      row.replaceChildren();
+      colorLine(row, file, index, line);
+      for (const token of row.childNodes) {
+        const end = offset + token.textContent.length;
+        if (token.className) parts.push({ from: offset, to: end, classes: token.className });
+        offset = end;
+      }
+      // CodeMirror uses a single document position per line break.
+      offset++;
+    }
+    return parts;
+  }
+
+  window.ПросмотрКода = {
+    show: (reader, name, text) => showSource(reader, sourceFile(name, text)),
+    watchSelection,
+    colors,
+  };
+
+  const sourceName = panel.querySelector('[data-lesson-filename]');
+  const editWhole = panel.querySelector('[data-lesson-edit]');
+  const editSelection = panel.querySelector('[data-lesson-edit-selection]');
+  const studySelection = panel.querySelector('[data-lesson-focus-selection]');
+  const studyWhole = panel.querySelector('[data-lesson-show-all]');
+  const selectedLines = watchSelection(source, selected => {
+    editSelection.hidden = studySelection.hidden = !selected;
+  });
+
+  function selectScope(file, range) {
+    if (!file.allSteps) file.allSteps = file.steps;
+    file.range = range;
+    file.steps = range ? buildFile(file.name, file.lines.join('\n'), range).steps : file.allSteps;
+    stepIndex = 0;
+  }
+
+  studySelection.onclick = () => {
+    const range = selectedLines.get();
+    if (!range) return;
+    selectScope(project[fileIndex], range);
+    render();
+  };
+  studyWhole.onclick = () => {
+    selectScope(project[fileIndex]);
+    render();
+  };
+
+  async function editSource(fragment) {
+    const file = project[fileIndex];
+    if (!file) return;
+    try {
+      if (file.openEditor) await file.openEditor(fragment);
+      else {
+        const { openLessonCopy } = await import('./пространства.js');
+        await openLessonCopy(file.name, file.lines.join('\n'), fragment);
+        if (document.getElementById('редактор').hidden) location.hash = 'редактор';
+      }
+    } catch {
+      status.textContent = window.ЯзыкШколы.t('Не удалось прочитать или сохранить файлы на этом устройстве.');
+    }
+  }
+  editWhole.onclick = () => void editSource();
+  editSelection.onclick = () => {
+    const range = selectedLines.get();
+    if (range) void editSource(range);
+  };
 
   function showDiagnostics(file) {
     diagnosticsItems.replaceChildren();
@@ -364,7 +459,8 @@
       jumpToError.type = 'button';
       jumpToError.textContent = 'Строка ' + diagnostic.line;
       jumpToError.onclick = () => {
-        showSource(file, diagnostic.line - 1);
+        showSource(source, file, diagnostic.line - 1);
+        revealLine(diagnostic.line - 1);
         source.parentElement.focus();
       };
       row.append(jumpToError, ' ' + diagnostic.message);
@@ -372,15 +468,21 @@
     }
   }
 
+  function revealLine(index) {
+    const row = source.children[index];
+    if (row) source.parentElement.scrollTop = row.offsetTop - source.firstElementChild.offsetTop;
+  }
+
   function render() {
     const file = project[fileIndex];
     const step = file.steps[stepIndex];
     files.value = number(fileIndex);
-    translation.hidden = extension(file.name) !== 'py';
-    targetLanguage.value = '';
-    translatedView.hidden = true;
-    translatedStatus.textContent = '';
-    jump.max = number(file.lines.length);
+    files.closest('label').hidden = project.length < 2;
+    sourceName.textContent = file.name;
+    studyWhole.hidden = !file.range;
+    if (visibleFile.get(source) !== file) selectedLines.reset();
+    showDiagnostics(file);
+    showSource(source, file, step.line);
     const stepLabel = step.label || step.title;
     title.replaceChildren((stepIndex + 1) + ' / ' + file.steps.length + ' · ', stepLabel);
     if (stepLabel !== step.title) {
@@ -405,12 +507,11 @@
         fileIndex = project.indexOf(context.target);
         stepIndex = context.step ? context.target.steps.indexOf(context.step) : 0;
         render();
+        revealLine(context.target.steps[stepIndex].line);
         title.focus();
       };
       explanation.append(' ', link);
     }
-    showDiagnostics(file);
-    showSource(file, step.line);
     question.textContent = step.question || '';
     choices.replaceChildren();
     feedback.textContent = '';
@@ -438,6 +539,7 @@
       stepIndex = direction > 0 ? 0 : project[fileIndex].steps.length - 1;
     }
     render();
+    revealLine(project[fileIndex].steps[stepIndex].line);
     title.focus();
   }
 
@@ -511,7 +613,7 @@
     void load(example.map(({name, content}) => new File([content], name)));
   }
   panel.addEventListener('raaiprosystem:github-file', event => {
-    const { name, contents, session, catalog, open } = event.detail;
+    const { name, contents, session, catalog, open, fragment, openEditor } = event.detail;
     ++loadId;
     if (githubProject?.session !== session) project = [];
     githubProject = { session, catalog: catalog.map(entry => ({ name: entry.path })), open };
@@ -521,34 +623,21 @@
       project.push(buildFile(name, contents));
       files.replaceChildren(...project.map((file, index) => new Option(file.name, number(index))));
     }
-    stepIndex = 0;
+    const file = project[fileIndex];
+    file.openEditor = openEditor;
+    selectScope(file, fragment);
     importer.open = false;
-    status.textContent = 'Файл из GitHub: ' + name;
+    status.textContent = '';
     workspace.hidden = false;
     render();
-    title.focus();
+    if (fragment) revealLine(fragment.first - 1);
+    source.parentElement.focus({ preventScroll: true });
+    sourceName.scrollIntoView({ block: 'nearest' });
   });
   panel.querySelector('[data-example]').onclick = openExample;
   if (new URL(location.href).searchParams.get('пример') === '1') openExample();
 
   files.onchange = () => { fileIndex = Number(files.value); stepIndex = 0; render(); };
-  jump.onchange = () => {
-    if (!jump.validity.valid || !jump.value) return;
-    showSource(project[fileIndex], Number(jump.value) - 1);
-  };
-  targetLanguage.onchange = () => {
-    const file = project[fileIndex];
-    const target = targetLanguage.value;
-    translatedView.hidden = true;
-    translatedStatus.textContent = '';
-    if (!file || !target || !window.ПереводКода) return;
-    const result = window.ПереводКода(file.lines.join('\n'), 'auto', target);
-    translatedStatus.textContent = result.message;
-    const code = translatedView.querySelector('code');
-    if (window.ПодсветитьPython) window.ПодсветитьPython(result.code, code);
-    else code.textContent = result.code;
-    translatedView.hidden = false;
-  };
   previous.onclick = () => move(-1);
   next.onclick = () => move(1);
 })();

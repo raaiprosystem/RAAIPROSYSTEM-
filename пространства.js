@@ -275,9 +275,28 @@ const ready = (async () => {
 })();
 ready.catch(reportFailure);
 
-export async function openGitHubCopy(repository, ref, path, text, blob) {
-  await ready;
+export async function openGitHubCopy(repository, ref, path, text, blob, fragment, revision) {
   const id = 'github:' + repository.toLowerCase() + ':' + ref;
+  const name = repository + ' · ' + ref;
+  if (!fragment) return openReadCopy(id, name, path, text, blob);
+  return openFragment(id, name, path, fragment, revision);
+}
+
+export async function openLessonCopy(path, text, fragment) {
+  const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(text));
+  const revision = Array.from(new Uint8Array(digest), byte => byte.toString(16).padStart(2, '0')).join('');
+  if (fragment) return openFragment('lesson', 'Файлы из урока', path, fragment, revision);
+  return openReadCopy('lesson:' + revision, 'Файлы из урока', path, text, new Blob([text]));
+}
+
+function openFragment(id, name, path, fragment, revision) {
+  const lines = fragment.first + '–' + fragment.last;
+  const key = JSON.stringify([id, path, revision, fragment.first, fragment.last]);
+  return openReadCopy('fragment:' + key, name + ' · ' + path + ' · ' + lines, path, fragment.text, new Blob([fragment.text]));
+}
+
+async function openReadCopy(id, name, path, text, blob) {
+  await ready;
   const record = {
     path,
     blob,
@@ -288,7 +307,7 @@ export async function openGitHubCopy(repository, ref, path, text, blob) {
   await storage('readwrite', store => {
     const request = store.get(spaceKey(id));
     request.onsuccess = () => {
-      space = request.result || { id, name: repository + ' · ' + ref, paths: [], folders: [] };
+      space = request.result || { id, name, paths: [], folders: [] };
       space.selected = path;
       if (!space.paths.includes(path)) {
         space.paths.push(path);

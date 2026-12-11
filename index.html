@@ -60,10 +60,14 @@
 </div>
 <div data-github-preview hidden>
 <h3 data-github-path tabindex="-1"></h3>
+<pre hidden tabindex="0" aria-label="Исходный файл из GitHub"><code class="строки-исходника"></code></pre>
+<div class="действия-файла">
+<button type="button" data-github-edit hidden>Весь файл в редактор</button>
+<button data-github-lesson type="button" class="primary" hidden>Разобрать весь файл</button>
+<button data-github-edit-selection type="button" hidden>Выделенное в редактор</button>
+<button data-github-lesson-selection type="button" hidden>Разобрать выделенное</button>
 <a data-github-source hidden target="_blank" rel="noopener noreferrer">Открыть на GitHub ↗</a>
-<button type="button" data-github-edit hidden>Открыть в редакторе</button>
-<button data-github-lesson type="button" class="primary" hidden>Разобрать в уроке</button>
-<pre hidden aria-label="Исходный файл из GitHub"><code></code></pre>
+</div>
 </div>
 </div>
 <section data-github-advice hidden>
@@ -97,12 +101,17 @@
 <p role="status"></p>
 <div data-workspace hidden>
 <label>Файл <select data-files></select></label>
+<p data-lesson-filename data-оригинал></p>
+<pre tabindex="0" aria-label="Исходный код"><code class="строки-исходника"></code></pre>
+<div class="действия-файла">
+<button type="button" data-lesson-edit>Весь файл в редактор</button>
+<button type="button" data-lesson-edit-selection hidden>Выделенное в редактор</button>
+<button type="button" data-lesson-focus-selection hidden>Разобрать выделенное</button>
+<button type="button" data-lesson-show-all hidden>Разобрать весь файл</button>
+</div>
 <h3 tabindex="-1"></h3>
 <p data-explanation></p>
-<label>К строке <input type="number" min="1" step="1" data-jump></label>
-<details class="справка-цветов"><summary>Цвета кода</summary><div data-цвета-кода></div></details>
 <details data-lesson-diagnostics hidden><summary>Диагностика Python</summary><ul></ul></details>
-<pre tabindex="-1" aria-label="Фрагмент исходного кода"><code></code></pre><details data-glossary open><summary>Перевод слов из фрагмента</summary><ul></ul><p aria-live="polite"></p></details><div data-lesson-translation hidden><label>Перевести имена в коде <select aria-label="Язык перевода"><option value="">Язык результата</option><option value="ru">Русский</option><option value="en">English</option><option value="zh">中文</option></select></label><p aria-live="polite"></p><pre hidden><code></code></pre></div>
 <p data-question></p>
 <div data-choices></div>
 <p data-feedback aria-live="polite"></p>

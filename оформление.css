@@ -211,7 +211,6 @@ body.экран-исходника { overflow: hidden; }
   width: 100%;
   margin-top: 6px;
 }
-#уроки-из-файлов input[type="number"] { width: 5rem; }
 #уроки-из-файлов mark {
   color: inherit;
   background: #355e6a;
@@ -235,8 +234,6 @@ body.экран-исходника { overflow: hidden; }
 .проверка-исходника .карточка-проверки-python { margin: 8px 0; max-height: 32vh; overflow: auto; }
 #панель-исходника [data-python-word][hidden] { display: none; }
 #уроки-из-файлов [data-upload] { display: inline-block; }
-#уроки-из-файлов [data-glossary] { margin: 8px 0; }
-#уроки-из-файлов [data-glossary] li { overflow-wrap: anywhere; }
 
 .цвета-кода { padding-inline-start: 1.25rem; }
 .цвета-кода li { margin-block: 4px; overflow-wrap: anywhere; }
@@ -425,5 +422,30 @@ body.экран-исходника { overflow: hidden; }
   overflow: auto;
   padding: .8rem;
   background: #062848;
+  white-space: pre;
+}
+
+.строки-исходника { display: block; min-width: max-content; }
+.строка-исходника {
+  display: block;
+  position: relative;
+  min-height: 1lh;
+  padding-inline-start: calc((var(--разряды-строк, 2) + 2) * 1ch);
+}
+.строка-исходника::before {
+  content: attr(data-line);
+  position: absolute;
+  inset-inline-start: 0;
+  width: calc(var(--разряды-строк, 2) * 1ch);
+  color: #a4c5dc;
+  text-align: end;
+  user-select: none;
+  pointer-events: none;
+}
+.строка-исходника[aria-current] { background: rgb(145 213 255 / 12%); }
+.действия-файла { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; }
+[data-github-preview] > pre, #уроки-из-файлов [data-workspace] > pre {
+  overflow: auto;
+  max-height: 52vh;
   white-space: pre;
 }

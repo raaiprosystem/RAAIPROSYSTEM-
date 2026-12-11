@@ -12,6 +12,12 @@
   const lesson = panel.querySelector('[data-github-lesson]');
   const edit = panel.querySelector('[data-github-edit]');
   const external = panel.querySelector('[data-github-source]');
+  const editSelection = panel.querySelector('[data-github-edit-selection]');
+  const lessonSelection = panel.querySelector('[data-github-lesson-selection]');
+  const selectionReader = window.ПросмотрКода.watchSelection(raw, selected => {
+    editSelection.hidden = !selected || edit.hidden;
+    lessonSelection.hidden = !selected || lesson.hidden;
+  });
   const advice = panel.querySelector('[data-github-advice]');
   const proposed = panel.querySelector('[data-github-proposed]');
   const lessonPanel = document.getElementById('уроки-из-файлов');
@@ -80,6 +86,7 @@
     raw.textContent = '';
     lesson.hidden = true;
     edit.hidden = true;
+    selectionReader.reset();
     external.href = entry.type === 'commit'
       ? sourceURL(state, name.split('/').slice(0, -1).join('/'), 'tree')
       : sourceURL(state, name, 'blob');
@@ -110,27 +117,35 @@
       }
       if (active !== state || state.selection !== selection) return;
       const { contents, blob } = file;
-      raw.textContent = contents;
+      window.ПросмотрКода.show(raw, name, contents);
       edit.hidden = false;
-      edit.onclick = async () => {
-        edit.disabled = true;
+      const openEditor = async fragment => {
+        const { openGitHubCopy } = await import('./пространства.js');
+        await openGitHubCopy(state.repository, state.ref, name, contents, blob, fragment, entry.sha);
+        panel.closest('dialog').close();
+        if (document.getElementById('редактор').hidden) location.hash = 'редактор';
+      };
+      const activateEditor = async (button, fragment) => {
+        button.disabled = true;
         try {
-          const { openGitHubCopy } = await import('./пространства.js');
-          await openGitHubCopy(state.repository, state.ref, name, contents, blob);
-          panel.closest('dialog').close();
-          if (document.getElementById('редактор').hidden) location.hash = 'редактор';
+          await openEditor(fragment);
         } catch {
           status.textContent = window.ЯзыкШколы.t('Не удалось прочитать или сохранить файлы на этом устройстве.');
         } finally {
-          edit.disabled = false;
+          button.disabled = false;
         }
+      };
+      edit.onclick = () => void activateEditor(edit);
+      editSelection.onclick = () => {
+        const fragment = selectionReader.get();
+        if (fragment) void activateEditor(editSelection, fragment);
       };
       preview.hidden = false;
       status.textContent = 'Открыт файл ' + name + '.';
       if (lessonPath.test(name)) {
-        const showLesson = () => lessonPanel.dispatchEvent(new CustomEvent('raaiprosystem:github-file', {
+        const showLesson = fragment => lessonPanel.dispatchEvent(new CustomEvent('raaiprosystem:github-file', {
           detail: {
-            name, contents, session: state,
+            name, contents, session: state, fragment, openEditor,
             catalog: [...state.entries.values()].filter(item => item.type === 'blob' && lessonPath.test(item.path)),
             open: file => {
               const target = state.entries.get(file);
@@ -139,14 +154,19 @@
           }
         }));
         lesson.hidden = false;
-        lesson.onclick = () => {
+        const activateLesson = fragment => {
           panel.closest('dialog').close();
           if (document.getElementById('обучение').hidden) {
-            window.addEventListener('hashchange', showLesson, { once: true });
+            window.addEventListener('hashchange', () => showLesson(fragment), { once: true });
             location.hash = 'обучение';
           } else {
-            showLesson();
+            showLesson(fragment);
           }
+        };
+        lesson.onclick = () => activateLesson();
+        lessonSelection.onclick = () => {
+          const fragment = selectionReader.get();
+          if (fragment) activateLesson(fragment);
         };
         if (openInLesson) showLesson();
       }
@@ -294,6 +314,7 @@
       preview.hidden = true;
       lesson.hidden = true;
       edit.hidden = true;
+      selectionReader.reset();
       external.hidden = true;
       describeStructure(state, result.tree);
       workspace.hidden = false;
