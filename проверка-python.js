@@ -87,9 +87,22 @@
     const declarations = new Set();
     tree.iterate({ enter(ref) {
       const node = ref.node;
-      if (ref.name === 'FormatString' || ref.name === 'Comment') {
+      if (ref.name === 'String' || ref.name === 'FormatString' || ref.name === 'Comment') {
         hidden.push({ from: ref.from, to: ref.to, format: ref.name === 'FormatString' });
-        if (ref.name === 'Comment') return false;
+        syntax.push({ from: ref.from, to: ref.to, text: '', pythonText: true, colorOnly: true });
+        if (ref.name !== 'Comment') {
+          const value = code.slice(ref.from, ref.to);
+          const opening = /^[a-z]*("""|'''|"|')/i.exec(value);
+          if (opening) {
+            const quote = opening[1];
+            const start = ref.from + opening[0].length - quote.length;
+            syntax.push({ from: start, to: start + quote.length, text: quote, syntax: true, colorOnly: true });
+            if (value.length >= opening[0].length + quote.length && value.endsWith(quote)) {
+              syntax.push({ from: ref.to - quote.length, to: ref.to, text: quote, syntax: true, colorOnly: true });
+            }
+          }
+        }
+        if (ref.name !== 'FormatString') return false;
       }
       const operator = operatorNodes.has(ref.name);
       if (operator || literalNodes.has(ref.name) || punctuationNodes.has(ref.name) || ref.name === 'match' || ref.name === 'case') {
@@ -118,6 +131,7 @@
       words.push({ from: ref.from, to: ref.to, text, imported, declared, functionName: definition || callee, property: ref.name === 'PropertyName', fixed: ref.name === 'VariableName' && builtins.has(text) });
     } });
     const ranges = new Map(words.map(word => [word.from, word]));
+    syntax.sort((left, right) => left.from - right.from);
     const derived = [...words, ...syntax];
     let ignore = 0;
     let nextSyntax = 0;
@@ -197,6 +211,7 @@
 
 
   function pythonColor(word, declarations) {
+    if (word.pythonText) return 'python-текст';
     if (word.syntax) return 'py';
     if (word.imported) return 'цвет-кода-import';
     if (word.fixed && !declarations.has(word.text.normalize('NFKC'))) return 'py';
@@ -319,7 +334,8 @@
       const palette = window.ЦветаКода;
       const language = format === 'двоичный' ? '' : format === 'python' ? 'py' : palette.language(file, code);
       const python = palette.pythonFile(language);
-      field.parentElement.toggleAttribute('data-раскраска', Boolean(language));
+      if (language) field.parentElement.dataset.раскраска = python ? 'python' : '';
+      else field.parentElement.removeAttribute('data-раскраска');
       const analysis = python ? analyze(code, parser, check) : null;
       const decorations = palette.sourceRanges(file, code, language, analysis);
       draw(code, decorations);

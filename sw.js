@@ -1,5 +1,5 @@
 const префикс = 'raaiprosystem-';
-const версия = префикс + 'v49';
+const версия = префикс + 'v50';
 const файлы = [
   './index.html',
   './озвучка/return.wav',
@@ -18,7 +18,7 @@ const файлы = [
   './файлы-github.js',
   './проверка-python.js?v=49',
   './мозгуша/клиент.js',
-  './codemirror/bundle.js?v=49',
+  './codemirror/bundle.js?v=50',
   './хранение.js',
   './пространства.js',
   './vendor/shoelace-tree.js',

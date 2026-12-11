@@ -120,10 +120,9 @@
       window.ПросмотрКода.show(raw, name, contents);
       edit.hidden = false;
       const openEditor = async fragment => {
-        const { openGitHubCopy } = await import('./пространства.js');
+        const { openGitHubCopy, goToEditor } = await import('./пространства.js');
         await openGitHubCopy(state.repository, state.ref, name, contents, blob, fragment, entry.sha);
-        panel.closest('dialog').close();
-        if (document.getElementById('редактор').hidden) location.hash = 'редактор';
+        goToEditor();
       };
       const activateEditor = async (button, fragment) => {
         button.disabled = true;

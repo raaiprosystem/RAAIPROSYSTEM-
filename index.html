@@ -120,14 +120,15 @@
 <h2>Урок по своим файлам</h2>
 <p role="status"></p>
 <div data-workspace hidden>
+<div class="кодовая-панель код-урока">
 <label>Файл <select data-files></select></label>
-<p data-lesson-filename data-оригинал></p>
+<div class="имя-файла"><span data-lesson-filename data-оригинал></span><button type="button" class="разворот" data-lesson-expand aria-label="Развернуть код урока" aria-pressed="false" title="Развернуть код урока">⛶</button></div>
 <p data-язык-исходника role="status" hidden></p><pre tabindex="0" aria-label="Исходный код"><code class="строки-исходника"></code></pre>
 <div class="действия-файла">
-<button type="button" data-lesson-edit>Весь файл в редактор</button>
 <button type="button" data-lesson-edit-selection hidden>Выделенное в редактор</button>
 <button type="button" data-lesson-focus-selection hidden>Разобрать выделенное</button>
 <button type="button" data-lesson-show-all hidden>Разобрать весь файл</button>
+</div>
 </div>
 <h3 tabindex="-1"></h3>
 <p data-explanation></p>
@@ -168,8 +169,8 @@
 <li><details class="образец-цвета цвет-ошибки"><summary>Ошибка синтаксиса</summary><p>Python не может прочитать эту часть кода. Нажмите на подчёркнутое место, чтобы увидеть причину и доступное исправление.</p></details></li>
 <li><details class="образец-цвета цвет-опечатки"><summary>Возможная опечатка</summary><p>Редактор нашёл похожее имя. Сравните его с тем, которое вы объявили в коде.</p></details></li>
 </ul></template>
-<script src="codemirror/bundle.js?v=49"></script>
-<script src="проверка-python.js?v=49"></script>
+<script src="codemirror/bundle.js?v=50"></script>
+<script src="проверка-python.js?v=50"></script>
 <script>
 const уроки=[
 ['Переменная','лимит'+' = '+'2','Какое имя придумал разработчик?',['лимит','=','оба'],0,'лимит — свободное имя. Знак = присваивает значение.','присваивание',['Создаётся имя лимит.','Ему присваивается число 2.']],

@@ -237,7 +237,8 @@
       const language = palette.language(file.name, code);
       if (palette.pythonFile(language)) file.pythonAnalysis ??= window.РазобратьPython(code);
       const ranges = palette.sourceRanges(file.name, code, language, file.pythonAnalysis).sort((a, b) => a.from - b.from);
-      reader.toggleAttribute('data-раскраска', Boolean(language));
+      if (language) reader.dataset.раскраска = palette.pythonFile(language) ? 'python' : '';
+      else reader.removeAttribute('data-раскраска');
       const status = reader.parentElement.previousElementSibling;
       if (status?.hasAttribute('data-язык-исходника')) {
         status.hidden = Boolean(language) || !code.trim();
@@ -311,7 +312,40 @@
   };
 
   const sourceName = panel.querySelector('[data-lesson-filename]');
-  const editWhole = panel.querySelector('[data-lesson-edit]');
+  const codePanel = source.closest('.код-урока');
+  const expand = panel.querySelector('[data-lesson-expand]');
+  const expandedCode = document.createElement('dialog');
+  expandedCode.className = 'полный-код-урока';
+  document.body.append(expandedCode);
+  const applyExpandedLabel = open => {
+    const label = window.ЯзыкШколы.t(open ? 'Свернуть код урока' : 'Развернуть код урока');
+    expand.setAttribute('aria-pressed', String(open));
+    expand.setAttribute('aria-label', label);
+    expand.title = label;
+  };
+  function moveCode(destination) {
+    const viewport = source.parentElement;
+    const { scrollTop, scrollLeft } = viewport;
+    destination.prepend(codePanel);
+    viewport.scrollTo(scrollLeft, scrollTop);
+  }
+  expand.addEventListener('click', () => {
+    if (expandedCode.open) {
+      expandedCode.close();
+      return;
+    }
+    expandedCode.showModal();
+    moveCode(expandedCode);
+    applyExpandedLabel(true);
+    expand.focus();
+  });
+  expandedCode.addEventListener('close', () => {
+    moveCode(workspace);
+    applyExpandedLabel(false);
+    if (!document.getElementById('обучение').hidden) expand.focus({ preventScroll: true });
+  });
+  applyExpandedLabel(false);
+  document.addEventListener('raai:locale', () => applyExpandedLabel(expandedCode.open));
   const editSelection = panel.querySelector('[data-lesson-edit-selection]');
   const studySelection = panel.querySelector('[data-lesson-focus-selection]');
   const studyWhole = panel.querySelector('[data-lesson-show-all]');
@@ -343,15 +377,15 @@
     try {
       if (file.openEditor) await file.openEditor(fragment);
       else {
-        const { openLessonCopy } = await import('./пространства.js');
+        const { openLessonCopy, goToEditor } = await import('./пространства.js');
         await openLessonCopy(file.name, file.lines.join('\n'), fragment);
-        if (document.getElementById('редактор').hidden) location.hash = 'редактор';
+        goToEditor();
       }
+      if (expandedCode.open) expandedCode.close();
     } catch {
       status.textContent = window.ЯзыкШколы.t('Не удалось прочитать или сохранить файлы на этом устройстве.');
     }
   }
-  editWhole.onclick = () => void editSource();
   editSelection.onclick = () => {
     const range = selectedLines.get();
     if (range) void editSource(range);

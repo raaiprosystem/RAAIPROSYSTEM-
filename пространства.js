@@ -170,9 +170,15 @@ async function selectLocal(id, path, record) {
     'Этот файл можно открыть в редакторе. Для урока выберите поддерживаемый файл с кодом до 512 КБ.') : '');
 }
 
-function goToEditor() {
+export function goToEditor() {
   if (panel.open) panel.close();
-  if (byId('редактор').hidden) location.hash = 'редактор';
+  const revealCode = () => byId('панель-исходника').scrollIntoView({ block: 'start' });
+  if (byId('редактор').hidden) {
+    window.addEventListener('hashchange', revealCode, { once: true });
+    location.hash = 'редактор';
+  } else {
+    revealCode();
+  }
 }
 
 edit.addEventListener('click', async () => {
