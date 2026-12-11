@@ -8,7 +8,9 @@
     "@codemirror/lang-python": "6.2.1",
     "@codemirror/language": "6.13.1",
     "@codemirror/state": "6.7.6",
-    "@codemirror/view": "6.44.3"
+    "@codemirror/view": "6.44.3",
+    "@lezer/javascript": "1.5.8",
+    "@lezer/json": "1.0.3"
   },
   "scripts": {
     "build": "esbuild editor.js --bundle --format=iife --minify-whitespace --legal-comments=none --outfile=bundle.js"

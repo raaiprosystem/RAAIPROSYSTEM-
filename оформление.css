@@ -227,7 +227,7 @@ body.экран-исходника { overflow: hidden; }
 .цвет-кода-variable { color: #b7ef7a; cursor: inherit; }
 
 .python-ошибка { text-decoration: underline wavy #ff8296; text-underline-offset: 3px; }
-.python-опечатка { text-decoration: underline wavy #ffe199; text-underline-offset: 3px; }
+.python-опечатка { text-decoration: underline dotted #ff8296; text-underline-offset: 3px; }
 .проверка-исходника { padding: 0 12px; }
 .проверка-исходника [data-python-status] { margin: 8px 0; }
 .проверка-исходника [data-python-errors] { max-height: 7rem; overflow: auto; }
@@ -340,7 +340,7 @@ body.экран-исходника { overflow: hidden; }
 .цвет-переменной { --цвет-образца: #b7ef7a; }
 .цвет-импорта { --цвет-образца: #ffe199; }
 .цвет-ошибки { --цвет-образца: #ff8296; }
-.цвет-опечатки { --цвет-образца: #ffe199; }
+.цвет-опечатки { --цвет-образца: #ff8296; }
 .термин-кода, .значение-термина, .транскрипция-термина { display: block; padding: 8px 10px; border: 1px solid var(--контур); border-radius: 10px; background: #0a3962; margin: 0 0 6px; }
 
 .термин-кода, .значение-термина { font-size: 1.3rem; font-weight: 700; overflow-wrap: anywhere; }
@@ -425,6 +425,8 @@ body.экран-исходника { overflow: hidden; }
   white-space: pre;
 }
 
+[data-раскраска], [data-раскраска] #цвет-исходника, [data-раскраска] .cm-content { color: #91d5ff; }
+.python-ошибка { color: #ff8296; }
 .строки-исходника { display: block; min-width: max-content; }
 .строка-исходника {
   display: block;

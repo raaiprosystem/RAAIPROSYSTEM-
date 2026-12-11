@@ -101,7 +101,6 @@
     const included = line => !range || (line >= range.first - 1 && line < range.last);
     const lines = text.split(/\r\n?|\n/);
     const steps = [];
-    const lineContext = [];
     const ext = extension(name);
     if (ext === 'json') {
       let data;
@@ -128,7 +127,6 @@
       const state = { quote: '' };
       const counts = new Map();
       for (const [line, raw] of lines.entries()) {
-        lineContext.push(state.quote);
         const insideLiteral = state.quote && state.quote !== '*/';
         const snippet = redactComments(raw, state, ext === 'py');
         if (!included(line) || insideLiteral || !snippet) continue;
@@ -150,7 +148,7 @@
         ? { title: 'Выделенный код', line: range.first - 1, explanation: 'В выделенных строках нет отдельного шага разбора. Можно расширить выделение до целой конструкции.' }
         : { title: 'Чтение файла', line: 0, explanation: 'Разбор не распознал здесь знакомых конструкций. Вы можете выделить нужные строки в исходном коде.' });
     }
-    return { name, lines, steps, lineContext };
+    return { name, lines, steps };
   }
 
   function findModule(current, specifier) {
@@ -224,112 +222,36 @@
     return { text: '' };
   }
 
-  const keywords = new Set(('False None True and as assert async await break case catch class const continue debugger def default del delete do else elif enum except export extends finally for from function get global if implements import in instanceof interface is lambda let match new nonlocal not null of or pass private protected public raise return set static super switch this throw true try type typeof undefined var void while with yield false satisfies keyof readonly declare abstract').split(' '));
-  const codeTokens = /(?<comment>\/\/.*|#.*|\/\*.*?(?:\*\/|$))|(?<literal>"""[\s\S]*?(?:"""|$)|'''[\s\S]*?(?:'''|$)|"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'|\x60(?:\\.|[^\x60\\])*\x60)|(?<name>[\p{L}_$][\p{L}\p{M}\p{N}_$]*)|(?<other>[^\s])/gu;
-
-  function colorLine(row, file, index, line) {
-    if (extension(file.name) === 'py' && window.ЦветаСтрокPython) {
-      if (file.pythonColors === undefined) file.pythonColors = window.ЦветаСтрокPython(file.lines.join('\n'), file.pythonAnalysis);
-      if (file.pythonColors) {
-        let at = 0;
-        for (const part of file.pythonColors.get(index) || []) {
-          if (part.from >= line.length) break;
-          row.append(line.slice(at, part.from));
-          const span = document.createElement('span');
-          span.className = part.color;
-          span.textContent = line.slice(part.from, part.to);
-          row.append(span);
-          at = part.to;
-        }
-        row.append(line.slice(at));
-        return;
-      }
-    }
-
-    if (extension(file.name) === 'json') {
-      row.append(line);
-      return;
-    }
-    const python = extension(file.name) === 'py';
-    const quote = file.lineContext[index];
-    let cursor = 0;
-    if (quote) {
-      const closing = line.indexOf(quote);
-      cursor = closing === -1 ? line.length : closing + quote.length;
-      row.append(line.slice(0, cursor));
-    }
-    const start = cursor;
-    const tokens = [...line.slice(start).matchAll(codeTokens)];
-    const clean = line.trim();
-    const importing = /^(?:import\b|from\s+\S+\s+import\b)/u.test(clean)
-      || !python && /\brequire\s*\(/u.test(clean)
-      || !python && /^export\b.*\bfrom\b/u.test(clean);
-    const functionName = clean.match(patterns[3][1])?.[1] || clean.match(patterns[4][1])?.[1];
-    let inImport = importing && !/^(?:const|let|var)\b/u.test(clean);
-    let afterRequire = false;
-    for (const [i, token] of tokens.entries()) {
-      const text = token[0];
-      const at = token.index + start;
-      row.append(line.slice(cursor, at));
-      cursor = at + text.length;
-      if (token.groups.comment) {
-        row.append(text);
-        if (!text.startsWith('/*')) break;
-        continue;
-      }
-      const languageToken = token.groups.name && keywords.has(text) && tokens[i - 1]?.[0] !== '.';
-      const operator = token.groups.other && /[=<>!+*\/%&|^~?:-]/u.test(text);
-      let color = languageToken || operator ? 'syntax' : '';
-      if (text === ';') inImport = false;
-      if (!python && text === 'require' && tokens[i + 1]?.[0] === '(') afterRequire = true;
-      if (token.groups.literal && (inImport || afterRequire)) {
-        color = 'import';
-        afterRequire = false;
-      }
-      if (token.groups.name && !keywords.has(text)) {
-        if (inImport || afterRequire) color = 'import';
-        else if (text === functionName || tokens[i + 1]?.[0] === '(') color = 'function';
-        else if (tokens[i - 1]?.[0] !== '.') color = 'variable';
-      }
-      if (color) {
-        const part = document.createElement('span');
-        part.className = color === 'syntax' ? 'py' : 'цвет-кода-' + color;
-        part.textContent = text;
-        row.append(part);
-      } else {
-        row.append(text);
-      }
-    }
-    row.append(line.slice(cursor));
-  }
-
-
   function sourceFile(name, text) {
-    const lines = text.split(/\r\n?|\n/);
-    const lineContext = [];
-    const ext = extension(name);
-    if (languages.has(ext) && ext !== 'json') {
-      const state = { quote: '' };
-      for (const line of lines) {
-        lineContext.push(state.quote);
-        redactComments(line, state, ext === 'py');
-      }
-    }
-    return { name, lines, lineContext };
+    return { name, lines: text.split(/\r\n?|\n/) };
   }
 
   const visibleFile = new WeakMap();
   function showSource(reader, file, current) {
     if (visibleFile.get(reader) !== file) {
       const output = document.createDocumentFragment();
+      const palette = window.ЦветаКода;
+      const code = file.lines.join('\n');
+      const ranges = (palette.pythonFile(file.name)
+        ? palette.pythonRanges(code, file.pythonAnalysis)
+        : palette.ranges(file.name, code)).sort((a, b) => a.from - b.from);
+      reader.toggleAttribute('data-раскраска', palette.supported(file.name));
+      let offset = 0;
+      let nextRange = 0;
+      let active = [];
       const digits = String(file.lines.length).length;
       reader.style.setProperty('--разряды-строк', digits);
       for (const [index, line] of file.lines.entries()) {
         const row = document.createElement('span');
         row.className = 'строка-исходника';
         row.dataset.line = index + 1;
-        if (languages.has(extension(file.name))) colorLine(row, file, index, line);
-        else row.textContent = line;
+        const end = offset + line.length;
+        active = active.filter(part => part.to > offset);
+        while (nextRange < ranges.length && ranges[nextRange].from < end) active.push(ranges[nextRange++]);
+        palette.paint(row, line, active.map(({ from, to, classes }) => ({
+          from: Math.max(0, from - offset), to: Math.min(line.length, to - offset), classes,
+        })));
+        offset = end + 1;
         output.append(row);
       }
       reader.replaceChildren(output);
@@ -366,31 +288,9 @@
     return { get: () => selected, reset: () => set(undefined) };
   }
 
-  function colors(name, code) {
-    const ext = extension(name || '');
-    if (!languages.has(ext) || ext === 'py' || ext === 'json') return [];
-    const file = sourceFile(name, code);
-    const parts = [];
-    const row = document.createElement('span');
-    let offset = 0;
-    for (const [index, line] of file.lines.entries()) {
-      row.replaceChildren();
-      colorLine(row, file, index, line);
-      for (const token of row.childNodes) {
-        const end = offset + token.textContent.length;
-        if (token.className) parts.push({ from: offset, to: end, classes: token.className });
-        offset = end;
-      }
-      // CodeMirror uses a single document position per line break.
-      offset++;
-    }
-    return parts;
-  }
-
   window.ПросмотрКода = {
     show: (reader, name, text) => showSource(reader, sourceFile(name, text)),
     watchSelection,
-    colors,
   };
 
   const sourceName = panel.querySelector('[data-lesson-filename]');

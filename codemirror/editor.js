@@ -1,3 +1,5 @@
+import { parser as javascriptParser } from '@lezer/javascript';
+import { parser as jsonParser } from '@lezer/json';
 import { EditorState, StateEffect, StateField, Transaction } from '@codemirror/state';
 import { Decoration, EditorView, keymap, lineNumbers } from '@codemirror/view';
 import { defaultKeymap, history, historyKeymap, indentMore, indentLess } from '@codemirror/commands';
@@ -6,6 +8,94 @@ import { pythonLanguage, globalCompletion, localCompletionSource } from '@codemi
 import {
   autocompletion, closeBrackets, closeBracketsKeymap, ifNotIn,
 } from '@codemirror/autocomplete';
+
+const jsParsers = new Map([
+  ['js', javascriptParser], ['mjs', javascriptParser], ['cjs', javascriptParser],
+  ['jsx', javascriptParser.configure({ dialect: 'jsx' })],
+  ['ts', javascriptParser.configure({ dialect: 'ts' })],
+  ['tsx', javascriptParser.configure({ dialect: 'ts jsx' })], ['json', jsonParser],
+]);
+jsParsers.set('mts', jsParsers.get('ts'));
+jsParsers.set('cts', jsParsers.get('ts'));
+
+const fileExtension = name => (name || '').split('.').pop().toLowerCase();
+const pythonFile = name => ['py', 'pyw', 'pyi'].includes(fileExtension(name));
+const functionNodes = new Set(['FunctionDeclaration', 'FunctionExpression', 'AmbientFunctionDeclaration']);
+const functionValues = new Set(['FunctionExpression', 'ArrowFunction']);
+
+function moduleName(node) {
+  if (node.parent?.name === 'ImportDeclaration' || node.parent?.name === 'ImportGroup') {
+    return ['String', 'VariableName', 'VariableDefinition'].includes(node.name);
+  }
+  if (node.name !== 'String') return false;
+  return node.parent?.name === 'ExportDeclaration' && node.prevSibling?.name === 'from'
+    || node.parent?.name === 'ImportType'
+    || node.parent?.name === 'ArgList' && node.parent.parent?.name === 'DynamicImport'
+      && node.prevSibling?.name === '(';
+}
+
+function identifierColor(node) {
+  if (moduleName(node)) return 'цвет-кода-import';
+  const parent = node.parent;
+  if (!parent) return '';
+  if (node.name === 'VariableDefinition') {
+    let assignment = node.nextSibling;
+    if (assignment?.name === 'TypeAnnotation') assignment = assignment.nextSibling;
+    const initializer = assignment?.name === 'Equals' && assignment.nextSibling;
+    if (functionNodes.has(parent.name) || parent.name === 'VariableDeclaration' && functionValues.has(initializer?.name)) {
+      return 'цвет-кода-function';
+    }
+    return 'own';
+  }
+  if (node.name === 'VariableName') {
+    return ['CallExpression', 'TaggedTemplateExpression'].includes(parent.name) && !node.prevSibling
+      ? 'цвет-кода-function' : 'own';
+  }
+  if (node.name === 'PropertyDefinition' || node.name === 'PrivatePropertyDefinition') {
+    return parent.name === 'MethodDeclaration' ? 'цвет-кода-function' : 'own';
+  }
+  if (node.name === 'PropertyName' || node.name === 'PrivatePropertyName') {
+    const call = ['CallExpression', 'TaggedTemplateExpression'].includes(parent.parent?.name)
+      && !parent.prevSibling;
+    return parent.name === 'MemberExpression' && call && !node.nextSibling ? 'цвет-кода-function' : '';
+  }
+  return '';
+}
+
+function fileColors(name, code) {
+  const extension = fileExtension(name);
+  const parser = jsParsers.get(extension);
+  if (!parser) return [];
+  const tokens = [];
+  const errors = [];
+  parser.parse(code).iterate({ enter(ref) {
+    if (ref.type.isError) {
+      let { from, to } = ref;
+      if (from === to) {
+        while (from > 0 && /\s/u.test(code[from - 1])) from--;
+        to = from;
+        if (from > 0) from--;
+        else if (code.length) to++;
+      }
+      if (from < to) errors.push({ from, to });
+      return false;
+    }
+    if (extension === 'json') return;
+    const classes = identifierColor(ref.node);
+    if (classes) {
+      tokens.push({ from: ref.from, to: ref.to, classes });
+      return false;
+    }
+  } });
+  // Error marks can overlap colored identifiers and are applied above their color.
+  return tokens.concat(errors.map(error => ({ ...error, classes: 'python-ошибка' })));
+}
+
+window.ЦветаКода = {
+  pythonFile,
+  supported: name => pythonFile(name) || jsParsers.has(fileExtension(name)),
+  ranges: fileColors,
+};
 
 const setColors = StateEffect.define();
 const colors = StateField.define({

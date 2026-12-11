@@ -81,7 +81,6 @@
     const syntax = [];
     const hidden = [];
     const declarations = new Set();
-    const functions = new Set();
     tree.iterate({ enter(ref) {
       const node = ref.node;
       if (['String', 'FormatString', 'Comment'].includes(ref.name)) {
@@ -98,7 +97,7 @@
       const parent = node.parent;
       const previous = code.slice(parent?.from ?? ref.from, ref.from);
       const structural = parent?.name || '';
-      const imported = structural === 'ImportStatement' && !/\bas\s*$/u.test(previous);
+      const imported = structural === 'ImportStatement';
       const declared = structural === 'ImportStatement'
         || ['FunctionDefinition', 'ClassDefinition', 'ParamList', 'LambdaExpression'].includes(structural) && !/[=:]/u.test(previous.split(',').at(-1))
         || ['AssignStatement', 'NamedExpression'].includes(structural) && /^\s*[\p{ID_Start}_][\p{ID_Continue}]*(?:\s*:[^=]+)?\s*(?::=|=(?!=))/u.test(code.slice(ref.from, parent.to)) && !previous.includes('=')
@@ -107,8 +106,7 @@
       const callee = structural === 'CallExpression' && parent.firstChild?.from === ref.from
         || structural === 'MemberExpression' && ref.name === 'PropertyName' && parent.parent?.name === 'CallExpression' && parent.parent.firstChild?.from === parent.from;
       if (declared) declarations.add(text.normalize('NFKC'));
-      if (definition) functions.add(text.normalize('NFKC'));
-      words.push({ from: ref.from, to: ref.to, text, imported, declared, functionName: definition || callee, property: ref.name === 'PropertyName', fixed: builtins.has(text) });
+      words.push({ from: ref.from, to: ref.to, text, imported, declared, functionName: definition || callee, property: ref.name === 'PropertyName', fixed: ref.name === 'VariableName' && builtins.has(text) });
     } });
     const ranges = new Map(words.map(word => [word.from, word]));
     const derived = [];
@@ -125,7 +123,6 @@
         from: match.index, to: match.index + match[0].length, text: match[0], fixed: true,
       });
     }
-    for (const word of derived) if (!word.property && functions.has(word.text.normalize('NFKC'))) word.functionName = true;
     for (const token of syntax) derived.push(token);
     derived.sort((left, right) => left.from - right.from);
     const diagnostics = [];
@@ -195,27 +192,55 @@
     return parser && code.length <= 100000 ? analyze(code, parser) : null;
   }
 
+  function pythonRanges(snapshot) {
+    const { words, declarations, diagnostics } = snapshot;
+    const parts = [];
+    for (const word of words) {
+      const classes = pythonColor(word, declarations);
+      if (classes) parts.push({ from: word.from, to: word.to, classes });
+    }
+    for (const item of diagnostics) {
+      if (item.from < item.to) parts.push({
+        from: item.from, to: item.to, classes: item.hint ? 'python-опечатка' : 'python-ошибка',
+      });
+    }
+    return parts;
+  }
+
+  function paintRanges(target, code, ranges, tail = '') {
+    const fragment = document.createDocumentFragment();
+    const boundaries = [];
+    for (const { from, to, classes } of ranges) {
+      if (from >= to) continue;
+      boundaries.push({ at: from, classes, change: 1 }, { at: to, classes, change: -1 });
+    }
+    boundaries.sort((a, b) => a.at - b.at);
+    const active = new Map();
+    let offset = 0;
+    for (const { at, classes, change } of boundaries) {
+      if (at > offset) {
+        const text = code.slice(offset, at);
+        if (active.size) {
+          const span = document.createElement('span');
+          span.className = [...active.keys()].join(' ');
+          span.textContent = text;
+          fragment.append(span);
+        } else fragment.append(text);
+        offset = at;
+      }
+      const count = (active.get(classes) || 0) + change;
+      if (count) active.set(classes, count);
+      else active.delete(classes);
+    }
+    fragment.append(code.slice(offset), tail);
+    target.replaceChildren(fragment);
+  }
+
   function paintPython(code, target) {
     const parser = window.RaaiPython?.parser;
-    if (!parser || code.length > 100000) {
-      target.textContent = code;
-      return;
-    }
-    const { words, declarations } = analyze(code, parser, false);
-    const fragment = document.createDocumentFragment();
-    let offset = 0;
-    for (const word of words) {
-      fragment.append(code.slice(offset, word.from));
-      offset = word.to;
-      const color = pythonColor(word, declarations);
-      if (!color) { fragment.append(word.text); continue; }
-      const span = document.createElement('span');
-      span.className = color;
-      span.textContent = word.text;
-      fragment.append(span);
-    }
-    fragment.append(code.slice(offset));
-    target.replaceChildren(fragment);
+    target.toggleAttribute('data-раскраска', Boolean(parser));
+    const ranges = parser ? pythonRanges(analyze(code, parser, false)) : [];
+    paintRanges(target, code, ranges);
   }
 
   function mount({ field, overlay, panel, dictionary, speak, sync, editor }) {
@@ -263,39 +288,9 @@
       }
       if (moveFocus) card.scrollIntoView({ block: 'nearest' });
     }
-    function draw(code) {
-      const { words, diagnostics, declarations } = snapshot;
-      const points = new Set([0, code.length]);
-      for (const item of [...words, ...diagnostics]) { points.add(item.from); points.add(item.to); }
-      const positions = [...points].sort((a, b) => a - b);
-      let wordIndex = 0;
-      let errorIndex = 0;
-      const errors = diagnostics.slice().sort((a, b) => a.from - b.from);
-      const fragment = document.createDocumentFragment();
-      const decorations = [];
-      for (let i = 0; i + 1 < positions.length; i++) {
-        const from = positions[i], to = positions[i + 1];
-        while (wordIndex < words.length && words[wordIndex].to <= from) wordIndex++;
-        while (errorIndex < errors.length && errors[errorIndex].to <= from) errorIndex++;
-        const word = words[wordIndex]?.from <= from ? words[wordIndex] : null;
-        const error = errors[errorIndex]?.from <= from ? errors[errorIndex] : null;
-        const classes = [];
-        const color = word && pythonColor(word, declarations);
-        if (color) classes.push(color);
-        if (error) classes.push(error.hint ? 'python-опечатка' : 'python-ошибка');
-        if (editor) {
-          if (classes.length) decorations.push({ from, to, classes: classes.join(' ') });
-          continue;
-        }
-        const part = code.slice(from, to);
-        if (!classes.length) { fragment.append(part); continue; }
-        const span = document.createElement('span');
-        span.className = classes.join(' ');
-        span.textContent = part;
-        fragment.append(span);
-      }
+    function draw(code, decorations) {
       if (editor) editor.colors(decorations);
-      else overlay.replaceChildren(fragment, '\n');
+      else paintRanges(overlay, code, decorations, '\n');
     }
     let lastFormat;
     let lastFile;
@@ -309,26 +304,15 @@
       lastFile = file;
       version = code;
       card.hidden = true;
+      const palette = window.ЦветаКода;
+      field.parentElement.toggleAttribute('data-раскраска', format === 'python' || palette.supported(file));
       if (format !== 'python' || code.length > 100000) {
         snapshot = { words: [], diagnostics: [], declarations: new Set() };
-        const colors = format === 'текст'
-          ? window.ПросмотрКода?.colors(file, code.replace(/\r\n?/g, '\n')) || []
-          : [];
-        if (editor) editor.colors(colors);
-        else {
-          const normalized = code.replace(/\r\n?/g, '\n');
-          overlay.replaceChildren();
-          let offset = 0;
-          for (const { from, to, classes } of colors) {
-            overlay.append(normalized.slice(offset, from));
-            const part = document.createElement('span');
-            part.className = classes;
-            part.textContent = normalized.slice(from, to);
-            overlay.append(part);
-            offset = to;
-          }
-          overlay.append(normalized.slice(offset) + '\n');
-        }
+        const normalized = code.replace(/\r\n?/g, '\n');
+        const colors = format === 'python'
+          ? pythonRanges(analyze(normalized, window.RaaiPython.parser, false))
+          : palette.ranges(file, normalized);
+        draw(normalized, colors);
         summary.textContent = format === 'python'
           ? 'Интерактивная проверка доступна для кода до 100 000 символов.'
           : format === 'текст' ? 'Проверка синтаксиса доступна для файлов Python.' : '';
@@ -337,7 +321,7 @@
         return;
       }
       snapshot = analyzeSource(code);
-      draw(code);
+      draw(code, pythonRanges(snapshot));
       const { diagnostics } = snapshot;
       const count = diagnostics.filter(item => !item.hint).length;
       summary.textContent = count ? 'Синтаксис · ошибки: ' + count : diagnostics.length ? 'Возможные опечатки: ' + diagnostics.length : 'Синтаксис · ошибок не найдено';
@@ -370,26 +354,8 @@
 
   window.ПодсветитьPython = paintPython;
   window.РазобратьPython = analyzeSource;
-  window.ЦветаСтрокPython = function(code, snapshot) {
-    const parser = window.RaaiPython?.parser;
-    if (!parser) return null;
-    const { words, declarations } = snapshot || analyze(code, parser, false);
-    const rows = new Map();
-    let line = 0;
-    let start = 0;
-    let end = code.indexOf('\n');
-    for (const word of words) {
-      while (end !== -1 && word.from > end) {
-        start = end + 1;
-        end = code.indexOf('\n', start);
-        line++;
-      }
-      const color = pythonColor(word, declarations);
-      if (!color) continue;
-      if (!rows.has(line)) rows.set(line, []);
-      rows.get(line).push({ from: word.from - start, to: word.to - start, color });
-    }
-    return rows;
-  };
+  window.ЦветаКода.pythonRanges = (code, snapshot) =>
+    pythonRanges(snapshot || analyze(code, window.RaaiPython.parser, code.length <= 100000));
+  window.ЦветаКода.paint = paintRanges;
   window.УстановитьПроверкуPython = mount;
 })();
