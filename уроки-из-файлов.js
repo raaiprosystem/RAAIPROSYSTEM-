@@ -39,6 +39,13 @@
   let fileIndex = 0;
   let stepIndex = 0;
   let loadId = 0;
+  import('./мозгуша/клиент.js').then(({ setImportedSource }) => {
+    setImportedSource(() => {
+      const file = project[fileIndex];
+      if (!file) return undefined;
+      return extension(file.name) === 'py' ? file.lines.join('\n') : null;
+    });
+  }).catch(() => {});
 
   async function unpack(file, add, skip) {
     if (file.size > maxArchive) throw Error('ZIP больше 20 МБ');
@@ -401,13 +408,6 @@
     diagnosticsItems.replaceChildren();
     diagnosticsPanel.hidden = extension(file.name) !== 'py';
     if (diagnosticsPanel.hidden) return;
-    import('./мозгуша/клиент.js')
-      .then(({ mountMozgusha }) => {
-        if (project[fileIndex] === file) {
-          mountMozgusha(diagnosticsPanel, () => file.lines.join('\n'), file);
-        }
-      })
-      .catch(() => {});
     const analysis = file.pythonAnalysis ??= window.РазобратьPython(file.lines.join('\n'));
     if (!analysis) {
       diagnosticsSummary.textContent = 'Проверка Python доступна для исходников до 100 000 символов.';

@@ -5,8 +5,19 @@
 <a href="#словарь" data-раздел="словарь"><span aria-hidden="true">▤</span> Словарь</a>
 <a href="#обучение" data-раздел="обучение"><span aria-hidden="true">◇</span> Обучение</a>
 </nav>
-<div class="панель языки" aria-label="Исходный язык"><button type="button" data-язык="ru" aria-label="Русский">RU</button><button type="button" data-язык="en" aria-label="Английский">EN</button><button type="button" data-язык="zh" aria-label="Китайский">中文</button></div>
-<div class="экран" id="редактор"><section id="переводчик" class="панель"><div hidden><select id="исходный"><option value="ru">Русский</option><option value="en">Английский</option><option value="zh">中文</option></select><select id="целевой"><option value="en">Английский</option><option value="zh">中文</option><option value="ru">Русский</option></select></div><details class="справка-цветов"><summary>Цвета кода</summary><div data-цвета-кода></div></details><div class="кодовая-панель" id="панель-исходника"><div class="имя-файла"><span>main.py</span><button type="button" class="разворот" id="развернуть-исходник" aria-label="Развернуть редактор" aria-pressed="false" title="Развернуть редактор">⛶</button></div><div class="слои-исходника"><pre id="цвет-исходника" aria-hidden="true"></pre><textarea id="вводкода" spellcheck="false" aria-label="Исходный код"></textarea></div><div class="проверка-исходника">
+<div class="панель подокна" aria-label="Панель подокон">
+  <div class="кнопки-подокон">
+    <button type="button" id="кнопка-языка" class="primary" data-подокно aria-controls="выбор-языка" aria-expanded="false" aria-label="Исходный язык">RU</button>
+    <button type="button" id="кнопка-цветов" data-подокно aria-controls="цвета-редактора" aria-expanded="false">Цвета кода</button>
+    <button type="button" id="кнопка-мозгуши" data-подокно aria-controls="мозгуша-подокно" aria-expanded="false">Мозгуша</button>
+  </div>
+  <div id="выбор-языка" class="подокно" role="group" aria-labelledby="кнопка-языка" hidden>
+    <div class="языки"><button type="button" data-язык="ru" aria-label="Русский">RU</button><button type="button" data-язык="en" aria-label="Английский">EN</button><button type="button" data-язык="zh" aria-label="Китайский">中文</button></div>
+  </div>
+  <div id="цвета-редактора" class="подокно" role="region" aria-labelledby="кнопка-цветов" data-цвета-кода hidden></div>
+  <div id="мозгуша-подокно" class="подокно" role="region" aria-labelledby="кнопка-мозгуши" hidden></div>
+</div>
+<div class="экран" id="редактор"><section id="переводчик" class="панель"><div hidden><select id="исходный"><option value="ru">Русский</option><option value="en">Английский</option><option value="zh">中文</option></select><select id="целевой"><option value="en">Английский</option><option value="zh">中文</option><option value="ru">Русский</option></select></div><div class="кодовая-панель" id="панель-исходника"><div class="имя-файла"><span>main.py</span><button type="button" class="разворот" id="развернуть-исходник" aria-label="Развернуть редактор" aria-pressed="false" title="Развернуть редактор">⛶</button></div><div class="слои-исходника"><pre id="цвет-исходника" aria-hidden="true"></pre><textarea id="вводкода" spellcheck="false" aria-label="Исходный код"></textarea></div><div class="проверка-исходника">
 <p data-python-status aria-live="polite"></p>
 <div data-python-errors></div>
 <div class="панель карточка-проверки-python" data-python-word hidden></div>
@@ -350,6 +361,7 @@ $('поискслова').oninput=список;
 const полеИсходника = $('вводкода');
 const цветИсходника = $('цвет-исходника');
 const панельИсходника = $('панель-исходника');
+const панельПодокон = document.querySelector('.подокна');
 const разворот = $('развернуть-исходник');
 const редактор = window.РедакторPython?.mount(полеИсходника, цветИсходника, записи);
 const проверитьИсходник = window.УстановитьПроверкуPython?.({field:полеИсходника,overlay:цветИсходника,panel:панельИсходника,dictionary:словарьДляКода,speak:произнестиТермин,sync:прокруткаИсходника,editor:редактор});
@@ -371,6 +383,8 @@ function размерИсходника() {
 }
 function развернутьИсходник(развёрнут) {
   панельИсходника.classList.toggle('исходник-развёрнут', развёрнут);
+  if (развёрнут) панельИсходника.querySelector('.имя-файла').after(панельПодокон);
+  else document.querySelector('.разделы').after(панельПодокон);
   document.body.classList.toggle('экран-исходника', развёрнут);
   разворот.setAttribute('aria-pressed', String(развёрнут));
   const подпись = развёрнут ? 'Свернуть редактор' : 'Развернуть редактор';

@@ -223,9 +223,6 @@
     if (!window.RaaiPython?.parser) return;
     const list = panel.querySelector('[data-python-errors]');
     const summary = panel.querySelector('[data-python-status]');
-    import('./мозгуша/клиент.js')
-      .then(({ mountMozgusha }) => mountMozgusha(list.parentElement, () => field.value))
-      .catch(() => {});
     const card = panel.querySelector('[data-python-word]');
     const visual = panel.querySelector('.слои-исходника');
     const parser = window.RaaiPython.parser;

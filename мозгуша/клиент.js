@@ -1,6 +1,10 @@
 const base = 'https://raaiprosystem-mozgusha.duckdns.org:28443';
 const storageKey = 'школа-кода:мозгуша:приглашение';
-const mounted = new WeakMap();
+let importedSource;
+
+export function setImportedSource(readSource) {
+  importedSource = readSource;
+}
 
 function button(label, action) {
   const item = document.createElement('button');
@@ -29,20 +33,8 @@ function showDiagnostics(target, diagnostics) {
   target.replaceChildren(rows.length ? result : 'Замечаний нет.');
 }
 
-export function mountMozgusha(host, source, key = host) {
-  if (mounted.has(host)) {
-    const current = mounted.get(host);
-    if (current.key === key) return;
-    current.key = key;
-    current.source = source;
-    current.result.replaceChildren();
-    current.status.textContent = '';
-    current.request?.abort();
-    return;
-  }
-  const panel = document.createElement('details');
-  const label = document.createElement('summary');
-  label.textContent = 'Мозгуша';
+export function mountMozgusha(host) {
+  let currentRequest;
   const invite = document.createElement('input');
   invite.type = 'password';
   invite.autocomplete = 'off';
@@ -51,8 +43,6 @@ export function mountMozgusha(host, source, key = host) {
   const status = document.createElement('p');
   status.setAttribute('role', 'status');
   const result = document.createElement('div');
-  const state = { key, source, status, result, request: null };
-  mounted.set(host, state);
 
   async function request(route, payload) {
     const code = invite.value.trim() || sessionStorage.getItem(storageKey);
@@ -61,9 +51,9 @@ export function mountMozgusha(host, source, key = host) {
       invite.focus();
       return;
     }
-    state.request?.abort();
+    currentRequest?.abort();
     const controller = new AbortController();
-    state.request = controller;
+    currentRequest = controller;
     status.textContent = 'Мозгуша отвечает…';
     result.replaceChildren();
     try {
@@ -112,10 +102,17 @@ export function mountMozgusha(host, source, key = host) {
     }
   }
 
-  panel.append(label, invite, button('Разобрать код', () => {
-    const source = state.source();
+  host.append(invite, button('Разобрать код', () => {
+    const learning = !document.getElementById('обучение').hidden;
+    const fileSource = learning ? importedSource?.() : undefined;
+    if (fileSource === null) {
+      status.textContent = 'Для разбора выберите файл Python.';
+      return;
+    }
+    const source = learning
+      ? fileSource ?? document.getElementById('код').textContent
+      : document.getElementById('вводкода').value;
     if (source.trim()) request('/analyze', { source });
     else status.textContent = 'Добавьте код для разбора.';
   }), button('Моя история', () => request('/history')), status, result);
-  host.append(panel);
 }

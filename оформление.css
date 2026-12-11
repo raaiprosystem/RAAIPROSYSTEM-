@@ -80,6 +80,28 @@ button:active:not(:disabled), .разделы a:active { transform: translateY(3
 }
 .языки { padding: 7px 12px; }
 .языки button { margin: 0; min-width: 56px; padding-inline: 8px; }
+.подокна { padding: 7px 12px; }
+.кнопки-подокон {
+  display: grid;
+  grid-template-columns: minmax(0, 60px) minmax(0, 1fr) minmax(0, 1.15fr);
+  gap: clamp(4px, 1.5vw, 10px);
+}
+.кнопки-подокон button {
+  margin: 0;
+  padding-inline: 4px;
+  font-size: clamp(13px, 3.4vw, 17px);
+}
+#кнопка-мозгуши { grid-column: 3; }
+.подокно {
+  margin-top: 10px;
+  padding: clamp(7px, 2vw, 14px);
+  border: 1px solid var(--контур);
+  border-radius: 18px;
+  background: #06365ca8;
+  box-shadow: inset 0 1px 5px #8ee8ff48, 0 6px 12px #032d5e66;
+}
+.подокно .языки { flex-wrap: wrap; padding: 0; }
+#мозгуша-подокно input { display: block; width: min(100%, 22rem); font: inherit; }
 h1, h2, h3 { margin: 0 0 .4em; line-height: 1.15; overflow-wrap: anywhere; }
 h1 { font-size: clamp(23px, 4vw, 34px); }
 h2 { font-size: clamp(21px, 3vw, 28px); }
@@ -166,6 +188,7 @@ body.экран-исходника { overflow: hidden; }
   flex-direction: column;
   border-radius: 0;
 }
+.исходник-развёрнут .подокно { max-height: min(42dvh, 22rem); overflow: auto; }
 .исходник-развёрнут .слои-исходника { flex: 1; min-height: 0; }
 .исходник-развёрнут #вводкода { height: 100%; min-height: 0; resize: none; }
 @media (forced-colors: active) {

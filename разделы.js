@@ -1,9 +1,20 @@
 const ссылки = [...document.querySelectorAll('[data-раздел]')];
 const язык = document.getElementById('исходный');
 const языки = [...document.querySelectorAll('[data-язык]')];
+const кнопкаЯзыка = document.getElementById('кнопка-языка');
+const кнопкаЦветов = document.getElementById('кнопка-цветов');
+const подокна = [...document.querySelectorAll('[data-подокно]')];
 const возврат = document.getElementById('вернуться-к-коду');
 const звук = document.getElementById('звук');
 let аудио;
+
+function открытьПодокно(выбранная) {
+  for (const кнопка of подокна) {
+    const открыто = кнопка === выбранная;
+    кнопка.setAttribute('aria-expanded', открыто);
+    document.getElementById(кнопка.getAttribute('aria-controls')).hidden = !открыто;
+  }
+}
 
 function настройка(ключ, значение) {
   try {
@@ -27,11 +38,20 @@ function показатьРаздел() {
     else ссылка.removeAttribute('aria-current');
   }
   настройка('raai-раздел-v1', раздел.dataset.раздел);
+  if (кнопкаЦветов.getAttribute('aria-expanded') === 'true') открытьПодокно();
+  кнопкаЦветов.hidden = раздел.dataset.раздел !== 'редактор';
   if (раздел.dataset.раздел !== 'словарь') возврат.hidden = true;
 }
 
 function показатьЯзык() {
-  for (const кнопка of языки) кнопка.setAttribute('aria-pressed', кнопка.dataset.язык === язык.value);
+  for (const кнопка of языки) {
+    const выбрана = кнопка.dataset.язык === язык.value;
+    кнопка.setAttribute('aria-pressed', выбрана);
+    if (выбрана) {
+      кнопкаЯзыка.textContent = кнопка.textContent;
+      кнопкаЯзыка.setAttribute('aria-label', 'Исходный язык · ' + кнопка.getAttribute('aria-label'));
+    }
+  }
   настройка('raai-язык-v1', язык.value);
 }
 
@@ -62,12 +82,27 @@ async function сигнал() {
   настройка('raai-звук-v1', включён);
 });
 document.addEventListener('click', событие => {
-  if (событие.target.closest('.разделы a, .языки button, #звук')) void сигнал();
+  if (событие.target.closest('.разделы a, .подокна button, #звук')) void сигнал();
+});
+for (const кнопка of подокна) {
+  кнопка.addEventListener('click', () => {
+    открытьПодокно(кнопка.getAttribute('aria-expanded') === 'true' ? undefined : кнопка);
+  });
+}
+document.querySelector('.подокна').addEventListener('keydown', событие => {
+  if (событие.key !== 'Escape') return;
+  const открытая = подокна.find(кнопка => кнопка.getAttribute('aria-expanded') === 'true');
+  if (!открытая) return;
+  событие.stopPropagation();
+  открытьПодокно();
+  открытая.focus();
 });
 for (const кнопка of языки) {
   кнопка.addEventListener('click', () => {
     язык.value = кнопка.dataset.язык;
     язык.dispatchEvent(new Event('change', { bubbles: true }));
+    открытьПодокно();
+    кнопкаЯзыка.focus();
   });
 }
 язык.addEventListener('change', показатьЯзык);
@@ -76,6 +111,11 @@ if (языки.some(кнопка => кнопка.dataset.язык === сохра
 window.addEventListener('hashchange', показатьРаздел);
 показатьЯзык();
 показатьРаздел();
+
+const подокноМозгуши = document.getElementById('мозгуша-подокно');
+import('./мозгуша/клиент.js')
+  .then(({ mountMozgusha }) => mountMozgusha(подокноМозгуши))
+  .catch(() => { подокноМозгуши.textContent = 'Мозгуша пока недоступна.'; });
 
 for (const имя of ['код', 'переводрез']) {
   document.getElementById(имя).addEventListener('click', событие => {
