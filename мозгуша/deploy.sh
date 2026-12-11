@@ -19,6 +19,9 @@ rollback() {
     rc=$?
     if [ "$rc" -ne 0 ]; then
         if [ "$issued" -eq 1 ] && [ "$live" -eq 0 ]; then
+            if [ -f "$tmp/nginx.old" ]; then
+                sudo -n cp "$tmp/nginx.old" "$nginx_config"
+            fi
             if [ -f "$tmp/site.old" ]; then
                 sudo -n install -m 644 "$tmp/site.old" "$site"
             else
@@ -45,10 +48,24 @@ stage=privileges
 sudo -n true
 stage=nginx
 sudo -n systemctl is-active --quiet nginx
-sudo -n nginx -T 2>/dev/null | awk '
-    /^[[:space:]]*include[[:space:]]+\/etc\/nginx\/sites-enabled\/\*;/ { found=1 }
+nginx_config=$(systemctl show nginx -p ExecReload --value | sed -n 's/.* -c \([^ ]*\) .*/\1/p')
+nginx_config=${nginx_config:-/etc/nginx/nginx.conf}
+sudo -n nginx -T -c "$nginx_config" >"$tmp/nginx.active" 2>"$tmp/nginx.log"
+if ! awk -v site="$site" '
+    $1 == "include" && ($2 == site ";" || $2 == "/etc/nginx/sites-enabled/*;" || $2 == "/etc/nginx/sites-enabled/*.conf;") { found=1 }
     END { exit !found }
-'
+' "$tmp/nginx.active"; then
+    stage=nginx-include
+    sudo -n cat "$nginx_config" >"$tmp/nginx.original"
+    awk -v site="$site" '
+        { print }
+        !found && /^[[:space:]]*http[[:space:]]*\{[[:space:]]*(#.*)?$/ {
+            print "    include " site ";"
+            found=1
+        }
+        END { exit !found }
+    ' "$tmp/nginx.original" >"$tmp/nginx.new"
+fi
 
 stage=stage-files
 raw=https://raw.githubusercontent.com/raaiprosystem/RAAIPROSYSTEM-/$source_root/%D0%BC%D0%BE%D0%B7%D0%B3%D1%83%D1%88%D0%B0
@@ -136,6 +153,10 @@ server {
 EOF
 sudo -n install -m 644 "$tmp/site" "$site"
 issued=1
+if [ -f "$tmp/nginx.new" ]; then
+    mv "$tmp/nginx.original" "$tmp/nginx.old"
+    sudo -n cp "$tmp/nginx.new" "$nginx_config"
+fi
 sudo -n systemctl reload nginx
 
 stage=final
