@@ -4,6 +4,8 @@
   const status = panel.querySelector('[data-github-status]');
   const workspace = panel.querySelector('[data-github-workspace]');
   const tree = panel.querySelector('[data-github-tree]');
+  const repositorySettings = panel.querySelector('[data-github-repository]');
+  const previewArea = panel.querySelector('[data-github-preview]');
   const path = panel.querySelector('[data-github-path]');
   const preview = panel.querySelector('pre');
   const raw = preview.querySelector('code');
@@ -71,7 +73,8 @@
     button?.setAttribute('aria-current', 'true');
     const name = entry.originalPath || entry.path;
     path.textContent = name;
-    if (button && window.matchMedia('(max-width: 759px)').matches) path.focus();
+    previewArea.hidden = false;
+    if (button) path.focus();
     preview.hidden = true;
     raw.textContent = '';
     lesson.hidden = true;
@@ -143,7 +146,8 @@
         const details = document.createElement('details');
         const label = document.createElement('summary');
         const children = document.createElement('ul');
-        label.textContent = name + '/';
+        label.textContent = name;
+        label.title = entry.path;
         let loaded = false;
         details.addEventListener('toggle', async () => {
           if (!details.open || loaded || active !== state) return;
@@ -267,7 +271,8 @@
       if (active !== state) return;
       state.entries = new Map(result.tree.map(entry => [entry.path, entry]));
       renderTree(state, tree, indexTree(result.tree));
-      path.textContent = 'Выберите файл';
+      repositorySettings.open = false;
+      previewArea.hidden = true;
       preview.hidden = true;
       lesson.hidden = true;
       external.hidden = true;

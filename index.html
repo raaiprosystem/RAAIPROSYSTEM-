@@ -37,21 +37,24 @@
   </div>
   <section id="уроки-github" hidden aria-labelledby="заголовок-github">
 <h2 id="заголовок-github">Файлы из GitHub</h2>
-<p>Откройте публичный репозиторий. Выберите файл в дереве, чтобы прочитать исходник или разобрать его в уроке.</p>
+<details data-github-repository open>
+<summary>Ссылка на репозиторий</summary>
 <form>
+<p>Вставьте ссылку на публичный репозиторий GitHub.</p>
 <label>Репозиторий <input name="repository" type="url" required value="https://github.com/raaiprosystem/RAAIPROSYSTEM-" spellcheck="false" autocapitalize="off"></label>
 <label>Ветка <input name="ref" placeholder="По умолчанию" spellcheck="false" autocapitalize="off"></label>
-<button type="submit" class="primary">Открыть файлы GitHub</button>
+<button type="submit" class="primary">Открыть репозиторий</button>
 </form>
+</details>
 <p data-github-status role="status"></p>
 <div data-github-workspace hidden>
 <div class="github-файлы">
 <div>
-<h3>Дерево репозитория</h3>
+<h3>Папки и файлы</h3>
 <ul data-github-tree aria-label="Файлы и папки из GitHub"></ul>
 </div>
-<div>
-<h3 data-github-path tabindex="-1">Выберите файл</h3>
+<div data-github-preview hidden>
+<h3 data-github-path tabindex="-1"></h3>
 <a data-github-source hidden target="_blank" rel="noopener noreferrer">Открыть на GitHub ↗</a>
 <button data-github-lesson type="button" class="primary" hidden>Разобрать в уроке</button>
 <pre hidden aria-label="Исходный файл из GitHub"><code></code></pre>

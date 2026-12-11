@@ -284,7 +284,6 @@ body.экран-исходника { overflow: hidden; }
 #уроки-github input { width: 100%; box-sizing: border-box; padding: .55rem; border-radius: .55rem; }
 #уроки-github .github-файлы { display: grid; gap: 1rem; }
 #уроки-github .github-файлы > div { min-width: 0; }
-#уроки-github [data-github-tree],
 #уроки-github [data-github-proposed] > ul { max-height: 23rem; overflow: auto; margin: .5rem 0; }
 #уроки-github .github-файлы ul,
 #уроки-github [data-github-proposed] ul { list-style: none; padding-inline-start: .7rem; }
@@ -292,6 +291,40 @@ body.экран-исходника { overflow: hidden; }
 #уроки-github [data-github-proposed] ul ul { border-inline-start: 1px solid currentColor; }
 #уроки-github li button { text-align: start; max-width: 100%; padding: .25rem .55rem; margin: .15rem 0; }
 #уроки-github summary { cursor: pointer; padding: .35rem 0; }
+#уроки-github [data-github-repository] form p { flex-basis: 100%; margin: 0; }
+#уроки-github [data-github-tree] { padding-inline-start: 0; margin: .4rem 0 0; }
+#уроки-github [data-github-tree] ul { border-color: var(--контур); margin-inline-start: .7rem; }
+#уроки-github [data-github-repository] > summary,
+#уроки-github [data-github-tree] :is(button, summary) {
+  margin: 0;
+  padding: .4rem .5rem;
+  color: inherit;
+  background: none;
+  border: 0;
+  border-radius: 5px;
+  box-shadow: none;
+  text-shadow: none;
+}
+#уроки-github [data-github-tree] button {
+  width: 100%;
+  font: inherit;
+  overflow-wrap: anywhere;
+}
+#уроки-github [data-github-tree] :is(button, summary):hover,
+#уроки-github [data-github-tree] button[aria-current="true"] { background: #8ed8ff24; }
+#уроки-github [data-github-tree] button::before,
+#уроки-github [data-github-tree] summary::before {
+  content: "";
+  display: inline-block;
+  color: #a4e0ff;
+  width: .55em;
+  height: .7em;
+  margin-inline: .25em .55em;
+  border: 1px solid currentColor;
+  border-radius: 2px;
+}
+#уроки-github [data-github-tree] summary::before { width: .8em; height: .55em; }
+#уроки-github [data-github-tree] button::before { margin-inline-start: 1.05em; }
 #уроки-github [aria-current="true"] { outline: 2px solid #d5f86a; outline-offset: -2px; }
 #уроки-github { overflow-wrap: anywhere; }
 #уроки-github pre { max-height: 32rem; overflow: auto; padding: .75rem; background: #082649; border-radius: .7rem; }
