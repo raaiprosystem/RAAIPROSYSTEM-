@@ -9,6 +9,7 @@ app=/opt/mozgusha
 site=/etc/nginx/sites-enabled/mozgusha.conf
 unit=/etc/systemd/system/mozgusha.service
 source_root="$1"
+release_ip=${2:-}
 
 stage=setup
 tmp=$(mktemp -d)
@@ -51,9 +52,13 @@ sudo -n nginx -T 2>/dev/null | awk '
 
 stage=stage-files
 raw=https://raw.githubusercontent.com/raaiprosystem/RAAIPROSYSTEM-/$source_root/%D0%BC%D0%BE%D0%B7%D0%B3%D1%83%D1%88%D0%B0
+set --
+if [ -n "$release_ip" ]; then
+    set -- --resolve "raw.githubusercontent.com:443:$release_ip"
+fi
 for file in server.py thonny_messages.py requirements.txt LICENSE-Thonny.txt duckdns_hook.py; do
     stage="release-$file"
-    curl -fsS --max-time 25 "$raw/$file" -o "$tmp/$file"
+    curl "$@" -fsS --max-time 25 "$raw/$file" -o "$tmp/$file"
 done
 
 stage=python-environment
