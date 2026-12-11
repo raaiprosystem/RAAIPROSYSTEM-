@@ -11,6 +11,7 @@
   const raw = preview.querySelector('code');
   const lesson = panel.querySelector('[data-github-lesson]');
   const edit = panel.querySelector('[data-github-edit]');
+  const save = panel.querySelector('[data-github-save]');
   const external = panel.querySelector('[data-github-source]');
   const editSelection = panel.querySelector('[data-github-edit-selection]');
   const lessonSelection = panel.querySelector('[data-github-lesson-selection]');
@@ -20,10 +21,9 @@
   });
   const advice = panel.querySelector('[data-github-advice]');
   const proposed = panel.querySelector('[data-github-proposed]');
-  const lessonPanel = document.getElementById('уроки-из-файлов');
   const maxBytes = 512 * 1024;
   const shaPattern = /^[a-f0-9]{40}$/i;
-  const lessonPath = /\.(py|[cm]?js|jsx|[cm]?ts|tsx|json)$/i;
+  const canStudy = (name, bytes) => window.ПросмотрКода.canStudy(name, bytes);
   let active;
   let started = false;
 
@@ -85,7 +85,7 @@
     preview.hidden = true;
     raw.textContent = '';
     lesson.hidden = true;
-    edit.hidden = true;
+    edit.hidden = save.hidden = true;
     selectionReader.reset();
     external.href = entry.type === 'commit'
       ? sourceURL(state, name.split('/').slice(0, -1).join('/'), 'tree')
@@ -136,32 +136,42 @@
         }
       };
       edit.onclick = () => void activateEditor(edit);
+      save.hidden = false;
+      save.onclick = async () => {
+        save.disabled = true;
+        try {
+          const { openGitHubCopy } = await import('./пространства.js');
+          await openGitHubCopy(state.repository, state.ref, name, contents, blob, undefined, entry.sha, false);
+          if (active === state && state.selection === selection) {
+            status.textContent = window.ЯзыкШколы.t('Файлы сохранены в «Моих файлах» на этом устройстве.');
+          }
+        } catch {
+          if (active === state && state.selection === selection) {
+            status.textContent = window.ЯзыкШколы.t('Не удалось прочитать или сохранить файлы на этом устройстве.');
+          }
+        } finally {
+          save.disabled = false;
+        }
+      };
       editSelection.onclick = () => {
         const fragment = selectionReader.get();
         if (fragment) void activateEditor(editSelection, fragment);
       };
       preview.hidden = false;
       status.textContent = 'Открыт файл ' + name + '.';
-      if (lessonPath.test(name)) {
-        const showLesson = fragment => lessonPanel.dispatchEvent(new CustomEvent('raaiprosystem:github-file', {
-          detail: {
-            name, contents, session: state, fragment, openEditor,
-            catalog: [...state.entries.values()].filter(item => item.type === 'blob' && lessonPath.test(item.path)),
-            open: file => {
-              const target = state.entries.get(file);
-              if (target) selectFile(state, target, undefined, true);
-            }
-          }
-        }));
+      if (canStudy(name, blob.size)) {
+        const showLesson = fragment => window.ПросмотрКода.study({
+          name, contents, session: state, fragment, openEditor,
+          catalog: [...state.entries.values()].filter(item => item.type === 'blob' && canStudy(item.path, item.size ?? 0)),
+          open: file => {
+            const target = state.entries.get(file);
+            if (target) selectFile(state, target, undefined, true);
+          },
+        });
         lesson.hidden = false;
         const activateLesson = fragment => {
           panel.closest('dialog').close();
-          if (document.getElementById('обучение').hidden) {
-            window.addEventListener('hashchange', () => showLesson(fragment), { once: true });
-            location.hash = 'обучение';
-          } else {
-            showLesson(fragment);
-          }
+          showLesson(fragment);
         };
         lesson.onclick = () => activateLesson();
         lessonSelection.onclick = () => {
@@ -313,7 +323,7 @@
       previewArea.hidden = true;
       preview.hidden = true;
       lesson.hidden = true;
-      edit.hidden = true;
+      edit.hidden = save.hidden = true;
       selectionReader.reset();
       external.hidden = true;
       describeStructure(state, result.tree);

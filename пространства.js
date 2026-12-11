@@ -12,6 +12,10 @@ const localButton = byId('показать-локальные-файлы');
 const tree = byId('дерево-пространства');
 const status = byId('состояние-файла-редактора');
 const download = byId('скачать-файл-редактора');
+const actions = byId('выбранный-локальный-файл');
+const chosenPath = byId('путь-локального-файла');
+const edit = byId('открыть-локальный-файл');
+const study = byId('разобрать-локальный-файл');
 const activeKey = 'школа-кода:пространство';
 const spaceKey = id => ['пространство', id];
 const fileKey = (id, path) => ['файл-пространства', id, path];
@@ -20,6 +24,8 @@ const localize = message => window.ЯзыкШколы.t(message);
 let draft;
 let active;
 let opened;
+let picked;
+let picking = 0;
 let loading = false;
 let navigation = 0;
 
@@ -89,7 +95,8 @@ function renderTree() {
     const root = makeItem(space.name);
     root.dataset.тип = 'папка';
     root.title = space.name;
-    const projectIsOpen = space.id === active?.id;
+    const projectIsOpen = space.id === (picked?.id ?? active?.id);
+    const currentPath = picked?.file.path ?? opened?.path;
     const build = () => {
       const branches = new Map([['', root]]);
       const paths = [...(space.folders || []), ...space.paths];
@@ -103,7 +110,7 @@ function renderTree() {
           if (branches.has(prefix)) continue;
           const item = makeItem(folder);
           item.dataset.тип = 'папка';
-          item.expanded = projectIsOpen && Boolean(opened?.path.startsWith(prefix));
+          item.expanded = projectIsOpen && Boolean(currentPath?.startsWith(prefix));
           parent.append(item);
           branches.set(prefix, item);
         }
@@ -113,7 +120,7 @@ function renderTree() {
         item.title = path;
         item.dataset.путь = path;
         item.dataset.проект = space.id;
-        item.selected = projectIsOpen && opened?.path === path;
+        item.selected = projectIsOpen && currentPath === path;
         branches.get(prefix).append(item);
       }
     };
@@ -136,14 +143,74 @@ tree.addEventListener('sl-selection-change', async event => {
   const [item] = event.detail.selection;
   if (!item || item.dataset.тип !== 'файл') return;
   const { проект, путь } = item.dataset;
-  if (active?.id === проект && opened?.path === путь) return;
+  if (picked?.id === проект && picked.file.path === путь) {
+    chosenPath.scrollIntoView({ block: 'nearest' });
+    return;
+  }
   try {
-    await openSpace(проект, путь);
-    if (opened?.format !== 'двоичный') panel.close();
+    await selectLocal(проект, путь);
+    chosenPath.scrollIntoView({ block: 'nearest' });
   } catch {
     reportFailure();
   }
 });
+
+async function selectLocal(id, path, record) {
+  const request = ++picking;
+  const file = record ?? await storage('readonly', store => store.get(fileKey(id, path)));
+  if (request !== picking || !file) return;
+  picked = { id, file };
+  actions.hidden = false;
+  chosenPath.textContent = file.path;
+  edit.hidden = file.format === 'двоичный';
+  study.hidden = edit.hidden || !window.ПросмотрКода.canStudy(file.path, file.blob.size);
+  report(study.hidden ? localize(edit.hidden ? 'Этот формат можно скачать. Для урока выберите файл с кодом.' :
+    'Этот файл можно открыть в редакторе. Для урока выберите поддерживаемый файл с кодом до 512 КБ.') : '');
+}
+
+function goToEditor() {
+  if (panel.open) panel.close();
+  if (byId('редактор').hidden) location.hash = 'редактор';
+}
+
+edit.addEventListener('click', async () => {
+  if (!picked) return;
+  try {
+    await openSpace(picked.id, picked.file.path);
+    goToEditor();
+  } catch { reportFailure(); }
+});
+
+async function studyLocal(id, path) {
+  const space = spaces.get(id);
+  const file = await storage('readonly', store => store.get(fileKey(id, path)));
+  if (!file || file.format === 'двоичный' || !window.ПросмотрКода.canStudy(path, file.blob.size)) {
+    throw new Error('Файл недоступен для урока');
+  }
+  const contents = file.snapshot?.код ?? file.text;
+  window.ПросмотрКода.study({
+    name: path,
+    contents,
+    session: id,
+    catalog: space.paths.filter(name => window.ПросмотрКода.canStudy(name, 0)).map(path => ({ path })),
+    open: name => studyLocal(id, name),
+    openEditor: async fragment => {
+      if (fragment) await openLessonCopy(path, contents, fragment);
+      else await openSpace(id, path);
+      goToEditor();
+    },
+  });
+}
+
+study.addEventListener('click', async () => {
+  if (!picked) return;
+  try {
+    await studyLocal(picked.id, picked.file.path);
+    if (panel.open) panel.close();
+  } catch { reportFailure(); }
+});
+
+byId('сохранить-локальный-файл').addEventListener('click', () => panel.close());
 
 function show(next, file) {
   if (!active && next) draft = состояние();
@@ -172,7 +239,6 @@ function show(next, file) {
     }
     byId('перевести').disabled = field.dataset.формат !== 'python';
     byId('изурока').disabled = Boolean(active);
-    download.hidden = file?.format !== 'двоичный';
     report(file?.format === 'двоичный' ? localize('Исходные байты сохранены. Файл можно скачать.') : '');
     renderTree();
   } finally {
@@ -256,9 +322,11 @@ async function importFiles(files) {
     for (const [path, record] of records) store.put(record, fileKey(space.id, path));
   });
   addSpace(space);
-  await openSpace(space.id);
+  if (selected) await selectLocal(space.id, selected, records.get(selected));
+  renderTree();
+  if (selected) chosenPath.scrollIntoView({ block: 'nearest' });
   if (skipped) warnings.push(localize('Пропущено файлов') + ' · ' + skipped);
-  if (warnings.length) report(warnings.join(' · '));
+  report([localize('Файлы сохранены в «Моих файлах» на этом устройстве.'), status.textContent, ...warnings].filter(Boolean).join(' · '));
 }
 
 const ready = (async () => {
@@ -275,10 +343,10 @@ const ready = (async () => {
 })();
 ready.catch(reportFailure);
 
-export async function openGitHubCopy(repository, ref, path, text, blob, fragment, revision) {
+export async function openGitHubCopy(repository, ref, path, text, blob, fragment, revision, activate = true) {
   const id = 'github:' + repository.toLowerCase() + ':' + ref;
   const name = repository + ' · ' + ref;
-  if (!fragment) return openReadCopy(id, name, path, text, blob);
+  if (!fragment) return openReadCopy(id, name, path, text, blob, activate);
   return openFragment(id, name, path, fragment, revision);
 }
 
@@ -295,7 +363,7 @@ function openFragment(id, name, path, fragment, revision) {
   return openReadCopy('fragment:' + key, name + ' · ' + path + ' · ' + lines, path, fragment.text, new Blob([fragment.text]));
 }
 
-async function openReadCopy(id, name, path, text, blob) {
+async function openReadCopy(id, name, path, text, blob, activate = true) {
   await ready;
   const record = {
     path,
@@ -308,7 +376,7 @@ async function openReadCopy(id, name, path, text, blob) {
     const request = store.get(spaceKey(id));
     request.onsuccess = () => {
       space = request.result || { id, name, paths: [], folders: [] };
-      space.selected = path;
+      if (activate || !space.selected) space.selected = path;
       if (!space.paths.includes(path)) {
         space.paths.push(path);
         space.paths.sort((a, b) => a.localeCompare(b, undefined, { numeric: true }));
@@ -318,13 +386,15 @@ async function openReadCopy(id, name, path, text, blob) {
     };
   });
   addSpace(space);
-  await openSpace(id);
+  if (activate) await openSpace(id, path);
+  else renderTree();
 }
 
 
 fileButton.addEventListener('click', () => {
   panel.showModal();
   fileButton.setAttribute('aria-expanded', 'true');
+  if (!picked && active && opened) selectLocal(active.id, opened.path, opened).catch(reportFailure);
 });
 panel.addEventListener('close', () => fileButton.setAttribute('aria-expanded', 'false'));
 function showSource(github) {
@@ -366,11 +436,12 @@ field.addEventListener('input', () => {
   storage('readwrite', store => store.put(file, key)).catch(reportFailure);
 });
 download.addEventListener('click', () => {
-  if (!opened) return;
-  const url = URL.createObjectURL(opened.blob);
+  if (!picked) return;
+  const { file } = picked;
+  const url = URL.createObjectURL(file.blob);
   const link = document.createElement('a');
   link.href = url;
-  link.download = opened.path.split('/').pop();
+  link.download = file.path.split('/').pop();
   link.click();
   setTimeout(() => URL.revokeObjectURL(url), 30000);
 });

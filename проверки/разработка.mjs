@@ -5,10 +5,30 @@ import { createContext, runInContext } from 'node:vm';
 import { краткийИтог } from './итог.mjs';
 
 await краткийИтог(async () => {
+  const read = path => readFileSync(new URL('../' + path, import.meta.url), 'utf8');
   const sandbox = createContext({ window: {} });
-  const load = path => runInContext(readFileSync(new URL('../' + path, import.meta.url), 'utf8'), sandbox);
+  const load = path => runInContext(read(path), sandbox);
   load('codemirror/bundle.js');
   load('проверка-python.js');
+
+  const css = read('оформление.css');
+  const colorNames = ['синтаксис', 'функция', 'переменная', 'импорт', 'ошибка'];
+  const colorsInUse = colorNames.map(name => {
+    const value = css.match(new RegExp('--код-' + name + ': (#[a-f0-9]{6});', 'i'))?.[1];
+    assert.ok(value, 'цвет кода ' + name);
+    assert.ok(css.includes('--цвет-образца: var(--код-' + name + ')'), 'образец цвета ' + name);
+    return value;
+  });
+  assert.equal(new Set(colorsInUse).size, colorNames.length, 'различимые цвета кода');
+
+  const markup = read('index.html');
+  assert.equal((markup.match(/type="file"/g) || []).length, 1, 'единый выбор файлов');
+  for (const action of ['открыть-локальный-файл', 'разобрать-локальный-файл', 'сохранить-локальный-файл']) {
+    assert.ok(markup.includes('id="' + action + '"'), 'действие с локальным файлом ' + action);
+  }
+  for (const action of ['edit', 'lesson', 'save']) {
+    assert.ok(markup.includes('data-github-' + action + ' '), 'действие с файлом GitHub ' + action);
+  }
 
   const analyze = sandbox.window.РазобратьPython;
   const code = 'from decimal import Decimal\n\ndef пример(имя):\n    сумма = Decimal("1.2")\n    return сумма\n';

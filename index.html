@@ -30,15 +30,23 @@
   </header>
   <div class="действия-проводника" role="group" aria-label="Источники файлов">
     <button type="button" id="показать-github-редактора" aria-controls="уроки-github" aria-expanded="false">GitHub</button>
-    <button type="button" id="загрузить-файлы-редактора">Загрузить файл</button>
+    <button type="button" id="загрузить-файлы-редактора">Загрузить файл или ZIP</button>
     <button type="button" id="показать-локальные-файлы" aria-controls="локальные-файлы-редактора" aria-expanded="true">Мои файлы</button>
   </div>
   <div id="локальные-файлы-редактора">
   <button type="button" id="вернуться-в-черновик" hidden>Код без проекта</button>
   <p id="пустой-проводник">Загрузите файлы или ZIP, чтобы увидеть папки и файлы.</p>
-  <sl-tree id="дерево-пространства" aria-label="Папки и файлы" selection="leaf"></sl-tree>
-  <button type="button" id="скачать-файл-редактора" hidden>Скачать файл</button>
   <p id="состояние-файла-редактора" role="status" hidden></p>
+  <div id="выбранный-локальный-файл" hidden>
+    <p><strong id="путь-локального-файла" data-оригинал tabindex="-1"></strong></p>
+    <div class="действия-файла">
+      <button type="button" id="открыть-локальный-файл">Открыть в редакторе</button>
+      <button type="button" id="разобрать-локальный-файл" class="primary">Разобрать в уроке</button>
+      <button type="button" id="сохранить-локальный-файл">Оставить в «Моих файлах»</button>
+      <button type="button" id="скачать-файл-редактора">Скачать исходный файл</button>
+    </div>
+  </div>
+  <sl-tree id="дерево-пространства" aria-label="Папки и файлы" selection="leaf"></sl-tree>
   </div>
   <section id="уроки-github" hidden aria-labelledby="заголовок-github">
 <h2 id="заголовок-github">Файлы из GitHub</h2>
@@ -60,14 +68,15 @@
 </div>
 <div data-github-preview hidden>
 <h3 data-github-path tabindex="-1"></h3>
-<pre hidden tabindex="0" aria-label="Исходный файл из GitHub"><code class="строки-исходника"></code></pre>
 <div class="действия-файла">
-<button type="button" data-github-edit hidden>Весь файл в редактор</button>
-<button data-github-lesson type="button" class="primary" hidden>Разобрать весь файл</button>
+<button type="button" data-github-edit hidden>Открыть в редакторе</button>
+<button data-github-lesson type="button" class="primary" hidden>Разобрать в уроке</button>
+<button type="button" data-github-save hidden>Сохранить в «Моих файлах»</button>
 <button data-github-edit-selection type="button" hidden>Выделенное в редактор</button>
 <button data-github-lesson-selection type="button" hidden>Разобрать выделенное</button>
 <a data-github-source hidden target="_blank" rel="noopener noreferrer">Открыть на GitHub ↗</a>
 </div>
+<pre hidden tabindex="0" aria-label="Исходный файл из GitHub"><code class="строки-исходника"></code></pre>
 </div>
 </div>
 <section data-github-advice hidden>
@@ -121,8 +130,7 @@
 <details data-lesson-import open>
 <summary>Выбрать другой файл для урока</summary>
 <p>Выберите код или ZIP-архив проекта. Разбор покажет, где читать настройки, импорты и функции.</p>
-<input type="file" hidden multiple accept=".py,.js,.mjs,.cjs,.jsx,.ts,.mts,.cts,.tsx,.json,.zip">
-<button type="button" class="primary" data-upload>Загрузить файлы</button>
+<button type="button" class="primary" data-upload>Выбрать файл</button>
 <button type="button" data-example>Открыть пример</button>
 <p><small>Python, JavaScript, TypeScript, JSON или ZIP</small></p>
 </details>

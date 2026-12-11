@@ -1,7 +1,6 @@
 (() => {
   const panel = document.getElementById('уроки-из-файлов');
   const importer = panel.querySelector('[data-lesson-import]');
-  const input = importer.querySelector('input[type=file]');
   const status = panel.querySelector('[role=status]');
   const workspace = panel.querySelector('[data-workspace]');
   const files = panel.querySelector('[data-files]');
@@ -16,7 +15,7 @@
   const feedback = panel.querySelector('[data-feedback]');
   const previous = panel.querySelector('[data-previous]');
   const next = panel.querySelector('[data-next]');
-  const languages = new Set(['py', 'js', 'mjs', 'cjs', 'jsx', 'ts', 'mts', 'cts', 'tsx', 'json']);
+  const languages = new Set(['py', 'pyw', 'pyi', 'js', 'mjs', 'cjs', 'jsx', 'ts', 'mts', 'cts', 'tsx', 'json']);
   const ignored = /(^|\/)(?:\.git|__MACOSX|node_modules|\.venv|__pycache__|dist|build)(?:\/|$)/;
   const maxFile = 512 * 1024;
   const maxTotal = 6 * 1024 * 1024;
@@ -24,6 +23,7 @@
   const utf8 = new TextDecoder('utf-8', { fatal: true });
   const extension = name => name.split('.').at(-1).toLowerCase();
   const supported = name => !ignored.test(name) && languages.has(extension(name));
+  const isPython = name => /\.py(?:w|i)?$/i.test(name);
   const filename = name => name.split('/').at(-1);
   const number = value => String(value);
   let project = [];
@@ -35,7 +35,7 @@
     setImportedSource(() => {
       const file = project[fileIndex];
       if (!file) return undefined;
-      return extension(file.name) === 'py' ? file.lines.join('\n') : null;
+      return isPython(file.name) ? file.lines.join('\n') : null;
     });
   }).catch(() => {});
 
@@ -128,13 +128,13 @@
       const counts = new Map();
       for (const [line, raw] of lines.entries()) {
         const insideLiteral = state.quote && state.quote !== '*/';
-        const snippet = redactComments(raw, state, ext === 'py');
+        const snippet = redactComments(raw, state, isPython(name));
         if (!included(line) || insideLiteral || !snippet) continue;
         const candidate = patterns.find(([, pattern]) => pattern.test(snippet));
         if (!candidate) continue;
         let [kind, pattern] = candidate;
         const match = snippet.match(pattern);
-        if (kind === 'call' && ext !== 'py' && /\)\s*(?::[^{}]+)?\s*\{\s*$/.test(snippet)) kind = 'function';
+        if (kind === 'call' && !isPython(name) && /\)\s*(?::[^{}]+)?\s*\{\s*$/.test(snippet)) kind = 'function';
         const used = counts.get(kind) || 0;
         if (used >= 18) continue;
         counts.set(kind, used + 1);
@@ -153,7 +153,7 @@
 
   function findModule(current, specifier) {
     if (!specifier) return null;
-    const python = extension(current.name) === 'py';
+    const python = isPython(current.name);
     if (!python && !specifier.startsWith('.')) return null;
     const folder = current.name.split('/').slice(0, -1);
     const parts = python ? specifier.replace(/^\.+/, '').split('.') : specifier.split('/');
@@ -206,7 +206,7 @@
 
   function contextFor(file, step) {
     if (step.kind === 'import') {
-      const module = extension(file.name) === 'py'
+      const module = isPython(file.name)
         ? step.snippet.match(/^(?:from|import)\s+([\p{L}\p{N}_.]+)/u)?.[1]
         : step.snippet.match(/(?:\bfrom\s*|\brequire\s*\(\s*|^import\s*)['"]([^'"]+)['"]/u)?.[1];
       if (module) return { text: ' В этой строке подключается ' + module + '.', target: findModule(file, module) };
@@ -291,6 +291,16 @@
   window.ПросмотрКода = {
     show: (reader, name, text) => showSource(reader, sourceFile(name, text)),
     watchSelection,
+    canStudy: (name, bytes) => bytes <= maxFile && supported(name),
+    study(detail) {
+      const show = () => panel.dispatchEvent(new CustomEvent('raaiprosystem:study-file', { detail }));
+      if (document.getElementById('обучение').hidden) {
+        window.addEventListener('hashchange', show, { once: true });
+        location.hash = 'обучение';
+      } else {
+        show();
+      }
+    },
   };
 
   const sourceName = panel.querySelector('[data-lesson-filename]');
@@ -401,7 +411,9 @@
       link.textContent = context.step ? 'К объявлению · строка ' + (context.step.line + 1) : 'Открыть ' + context.target.name;
       link.onclick = () => {
         if (!project.includes(context.target) && githubProject) {
-          githubProject.open(context.target.name);
+          Promise.resolve(githubProject.open(context.target.name)).catch(() => {
+            status.textContent = window.ЯзыкШколы.t('Связанный файл недоступен для урока.');
+          });
           return;
         }
         fileIndex = project.indexOf(context.target);
@@ -498,13 +510,7 @@
     render();
     status.textContent = 'Файлов в разборе: ' + project.length + '.' + warnings;
   }
-  input.addEventListener('change', () => {
-    const selected = [...input.files];
-    input.value = '';
-    void load(selected);
-  });
-
-  panel.querySelector('[data-upload]').onclick = () => input.click();
+  panel.querySelector('[data-upload]').onclick = () => document.getElementById('кнопка-файла-редактора').click();
   function openExample() {
     const example = [
       { name: 'пример/main.py', content: 'from limits import лимит\n\n\ndef проверить_бюджет(расход):\n    if расход > лимит:\n        return False\n    return True\n\n\nпроверить_бюджет(150)' },
@@ -512,7 +518,7 @@
     ];
     void load(example.map(({name, content}) => new File([content], name)));
   }
-  panel.addEventListener('raaiprosystem:github-file', event => {
+  panel.addEventListener('raaiprosystem:study-file', event => {
     const { name, contents, session, catalog, open, fragment, openEditor } = event.detail;
     ++loadId;
     if (githubProject?.session !== session) project = [];
@@ -520,10 +526,12 @@
     fileIndex = project.findIndex(file => file.name === name);
     if (fileIndex < 0) {
       fileIndex = project.length;
-      project.push(buildFile(name, contents));
+      project.push({ ...buildFile(name, contents), input: contents });
       files.replaceChildren(...project.map((file, index) => new Option(file.name, number(index))));
     }
+    if (project[fileIndex].input !== contents) project[fileIndex] = buildFile(name, contents);
     const file = project[fileIndex];
+    file.input = contents;
     file.openEditor = openEditor;
     selectScope(file, fragment);
     importer.open = false;
