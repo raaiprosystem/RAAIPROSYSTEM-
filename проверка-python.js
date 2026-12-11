@@ -74,6 +74,9 @@
 
   const operatorNodes = new Set(['AssignOp', 'UpdateOp', 'ArithOp', 'BitOp', 'CompareOp', 'LogicOp', '@', '*', '**']);
 
+  const literalNodes = new Set(['String', 'Number', 'Boolean', 'None', 'Ellipsis']);
+  const punctuationNodes = new Set(['(', ')', '[', ']', '{', '}', ':', ',', '.', ';', 'At', '->']);
+
   function analyze(code, parser, check = true) {
     const tree = parser.parse(code);
     const errors = check ? grammarErrors(tree) : [];
@@ -83,13 +86,16 @@
     const declarations = new Set();
     tree.iterate({ enter(ref) {
       const node = ref.node;
-      if (['String', 'FormatString', 'Comment'].includes(ref.name)) {
+      if (ref.name === 'FormatString' || ref.name === 'Comment') {
         hidden.push({ from: ref.from, to: ref.to, format: ref.name === 'FormatString' });
-        if (ref.name !== 'FormatString') return false;
+        if (ref.name === 'Comment') return false;
       }
       const operator = operatorNodes.has(ref.name);
-      if (operator || ref.name === 'match' || ref.name === 'case') {
-        syntax.push({ from: ref.from, to: ref.to, text: code.slice(ref.from, ref.to), operator, syntax: true });
+      if (operator || literalNodes.has(ref.name) || punctuationNodes.has(ref.name) || ref.name === 'match' || ref.name === 'case') {
+        syntax.push({
+          from: ref.from, to: ref.to, text: code.slice(ref.from, ref.to), operator, syntax: true,
+          colorOnly: punctuationNodes.has(ref.name) || (literalNodes.has(ref.name) && !builtins.has(code.slice(ref.from, ref.to))),
+        });
         return false;
       }
       if (ref.name !== 'VariableName' && ref.name !== 'PropertyName') return;
@@ -97,7 +103,9 @@
       const parent = node.parent;
       const previous = code.slice(parent?.from ?? ref.from, ref.from);
       const structural = parent?.name || '';
-      const imported = structural === 'ImportStatement';
+      let container = parent;
+      while (container?.name === 'MemberExpression') container = container.parent;
+      const imported = container?.name === 'ImportStatement';
       const declared = structural === 'ImportStatement'
         || ['FunctionDefinition', 'ClassDefinition', 'ParamList', 'LambdaExpression'].includes(structural) && !/[=:]/u.test(previous.split(',').at(-1))
         || ['AssignStatement', 'NamedExpression'].includes(structural) && /^\s*[\p{ID_Start}_][\p{ID_Continue}]*(?:\s*:[^=]+)?\s*(?::=|=(?!=))/u.test(code.slice(ref.from, parent.to)) && !previous.includes('=')
@@ -136,7 +144,7 @@
       diagnosedLines.add(start);
       const fix = diagnosedLines.size <= 12 ? correctionFor(code, parser, errors, start, end, words) : null;
       const at = fix?.from ?? error.from;
-      const word = derived.find(item => item.from <= at && at < item.to);
+      const word = derived.find(item => !item.colorOnly && item.from <= at && at < item.to);
       const from = word?.from ?? (at === end && at > start ? at - 1 : at);
       const to = word?.to ?? Math.max(from + 1, error.to, fix?.to || 0);
       const message = fix?.kind === 'indent'
@@ -183,8 +191,7 @@
     if (word.imported) return 'цвет-кода-import';
     if (word.fixed && !declarations.has(word.text.normalize('NFKC'))) return 'py';
     if (word.functionName) return 'цвет-кода-function';
-    if (!word.property || declarations.has(word.text.normalize('NFKC'))) return 'own';
-    return '';
+    return 'own';
   }
 
   function analyzeSource(code) {
@@ -196,8 +203,7 @@
     const { words, declarations, diagnostics } = snapshot;
     const parts = [];
     for (const word of words) {
-      const classes = pythonColor(word, declarations);
-      if (classes) parts.push({ from: word.from, to: word.to, classes });
+      if (word.from < word.to) parts.push({ from: word.from, to: word.to, classes: pythonColor(word, declarations) });
     }
     for (const item of diagnostics) {
       if (item.from < item.to) parts.push({
@@ -282,36 +288,36 @@
           }));
         }
       } else {
-        const token = snapshot.words.find(item => item.text === word);
+        const token = snapshot.words.find(item => !item.colorOnly && item.text === word);
         const role = token?.fixed ? 'python' : token?.imported ? 'import' : token?.functionName ? 'function' : token ? 'own' : '';
         window.КарточкаТермина(word, dictionary(word), card, speak, { role, озвучить: true, закрыть: close });
       }
       if (moveFocus) card.scrollIntoView({ block: 'nearest' });
     }
     function draw(code, decorations) {
-      if (editor) editor.colors(decorations);
+      if (editor) editor.sync(decorations);
       else paintRanges(overlay, code, decorations, '\n');
     }
     let lastFormat;
     let lastFile;
     function refresh() {
-      editor?.sync();
       const code = field.value;
       const format = field.dataset.формат || 'python';
       const file = field.dataset.файл || (format === 'python' ? 'main.py' : '');
       if (version === code && lastFormat === format && lastFile === file) { sync(); return; }
-      lastFormat = format;
-      lastFile = file;
-      version = code;
       card.hidden = true;
       const palette = window.ЦветаКода;
       const language = format === 'двоичный' ? '' : palette.language(file, code);
       const python = palette.pythonFile(language);
       field.parentElement.toggleAttribute('data-раскраска', Boolean(language));
-      if (!python || code.length > 100000) {
+      const analysis = python ? analyzeSource(code) : null;
+      const decorations = palette.sourceRanges(file, code, language, analysis);
+      draw(code, decorations);
+      lastFormat = format;
+      lastFile = file;
+      version = code;
+      if (!analysis) {
         snapshot = { words: [], diagnostics: [], declarations: new Set() };
-        const normalized = code.replace(/\r\n?/g, '\n');
-        draw(normalized, palette.sourceRanges(file, normalized, language));
         summary.textContent = python
           ? 'Интерактивная проверка доступна для кода до 100 000 символов.'
           : format !== 'двоичный' && !language && code.trim() ? palette.plainTextStatus : '';
@@ -319,8 +325,7 @@
         sync();
         return;
       }
-      snapshot = analyzeSource(code);
-      draw(code, pythonRanges(snapshot));
+      snapshot = analysis;
       const { diagnostics } = snapshot;
       const count = diagnostics.filter(item => !item.hint).length;
       summary.textContent = count ? 'Синтаксис · ошибки: ' + count : diagnostics.length ? 'Возможные опечатки: ' + diagnostics.length : 'Синтаксис · ошибок не найдено';
@@ -336,8 +341,8 @@
     function inspect(index, moveFocus) {
       const error = snapshot.diagnostics.find(item => item.from <= index && index < item.to)
         || snapshot.diagnostics.find(item => item.to === index);
-      const word = snapshot.words.find(item => !item.operator && item.from <= index && index < item.to)
-        || snapshot.words.find(item => !item.operator && item.to === index);
+      const word = snapshot.words.find(item => !item.colorOnly && !item.operator && item.from <= index && index < item.to)
+        || snapshot.words.find(item => !item.colorOnly && !item.operator && item.to === index);
       if (error || word) open(error?.word || word?.text, error, moveFocus);
     }
     if (editor) { editor.inspect(inspect); return refresh; }

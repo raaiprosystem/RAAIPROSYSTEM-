@@ -249,19 +249,21 @@ function mount(field, overlay, entries) {
   overlay.hidden = true;
 
   return {
-    sync() {
-      if (view.state.doc.toString() === field.value) return;
+    sync(ranges) {
+      const effects = setColors.of(ranges.map(({ from, to, classes }) =>
+        Decoration.mark({ class: classes }).range(from, to)));
+      if (view.state.doc.toString() === field.value) {
+        view.dispatch({ effects });
+        return;
+      }
       const { selectionStart, selectionEnd, selectionDirection } = field;
       const reverse = selectionDirection === 'backward';
       view.dispatch({
         changes: { from: 0, to: view.state.doc.length, insert: field.value },
         selection: { anchor: reverse ? selectionEnd : selectionStart, head: reverse ? selectionStart : selectionEnd },
         annotations: Transaction.addToHistory.of(view.hasFocus),
+        effects,
       });
-    },
-    colors(ranges) {
-      view.dispatch({ effects: setColors.of(ranges.map(({ from, to, classes }) =>
-        Decoration.mark({ class: classes }).range(from, to))) });
     },
     inspect(callback) { inspect = callback; },
     focus(position) {

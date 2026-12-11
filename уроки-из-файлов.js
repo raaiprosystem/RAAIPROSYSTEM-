@@ -234,7 +234,8 @@
       const output = document.createDocumentFragment();
       const palette = window.ЦветаКода;
       const code = file.lines.join('\n');
-      const language = file.language ?? palette.language(file.name, code);
+      const language = palette.language(file.name, code);
+      if (palette.pythonFile(language)) file.pythonAnalysis ??= window.РазобратьPython(code);
       const ranges = palette.sourceRanges(file.name, code, language, file.pythonAnalysis).sort((a, b) => a.from - b.from);
       reader.toggleAttribute('data-раскраска', Boolean(language));
       const status = reader.parentElement.previousElementSibling;
@@ -398,8 +399,8 @@
     sourceName.textContent = file.name;
     studyWhole.hidden = !file.range;
     if (visibleFile.get(source) !== file) selectedLines.reset();
-    showDiagnostics(file);
     showSource(source, file, step.line);
+    showDiagnostics(file);
     const stepLabel = step.label || step.title;
     title.replaceChildren((stepIndex + 1) + ' / ' + file.steps.length + ' · ', stepLabel);
     if (stepLabel !== step.title) {
