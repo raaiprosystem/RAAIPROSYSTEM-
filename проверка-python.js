@@ -72,7 +72,7 @@
     return confirmed.length === 1 ? confirmed[0] : null;
   }
 
-  const operatorNodes = new Set(['AssignOp', 'UpdateOp', 'ArithOp', 'BitOp', 'CompareOp', 'LogicOp', '@', '*', '**']);
+  const operatorNodes = new Set(['AssignOp', 'UpdateOp', 'ArithOp', 'BitOp', 'CompareOp', 'LogicOp', 'and', 'or', 'not', '@', '*', '**']);
 
   const literalNodes = new Set(['String', 'Number', 'Boolean', 'None', 'Ellipsis']);
   const punctuationNodes = new Set(['(', ')', '[', ']', '{', '}', ':', ',', '.', ';', 'At', '->']);
@@ -118,21 +118,18 @@
       words.push({ from: ref.from, to: ref.to, text, imported, declared, functionName: definition || callee, property: ref.name === 'PropertyName', fixed: ref.name === 'VariableName' && builtins.has(text) });
     } });
     const ranges = new Map(words.map(word => [word.from, word]));
-    const derived = [];
+    const derived = [...words, ...syntax];
     let ignore = 0;
     let nextSyntax = 0;
     for (const match of code.matchAll(/[\p{ID_Start}_][\p{ID_Continue}]*/gu)) {
       while (hidden[ignore]?.to <= match.index) ignore++;
       while (syntax[nextSyntax]?.to <= match.index) nextSyntax++;
-      if (syntax[nextSyntax]?.from <= match.index) continue;
-      const parsed = ranges.get(match.index);
+      if (syntax[nextSyntax]?.from <= match.index || ranges.has(match.index)) continue;
       const inside = hidden[ignore]?.from <= match.index && hidden[ignore]?.to > match.index;
-      if (parsed) derived.push(parsed);
-      else if (!inside && builtins.has(match[0])) derived.push({
+      if (!inside && builtins.has(match[0])) derived.push({
         from: match.index, to: match.index + match[0].length, text: match[0], fixed: true,
       });
     }
-    for (const token of syntax) derived.push(token);
     derived.sort((left, right) => left.from - right.from);
     const diagnostics = [];
     if (!check) return { words: derived, diagnostics, declarations };
@@ -146,23 +143,27 @@
       const fix = suggest && diagnosedLines.size <= 12 ? correctionFor(code, parser, errors, start, end, words) : null;
       const at = fix?.from ?? error.from;
       const word = derived.find(item => !item.colorOnly && item.from <= at && at < item.to);
-      const from = word?.from ?? (at === end && at > start ? at - 1 : at);
+      let from = word?.from ?? (at === end && at > start ? at - 1 : at);
+      if (from === code.length && from > 0) {
+        while (from > 0 && /\s/u.test(code[from - 1])) from--;
+        if (from > 0) from--;
+      }
       const to = word?.to ?? Math.max(from + 1, error.to, fix?.to || 0);
       const message = fix?.kind === 'indent'
         ? 'После строки с двоеточием начинается блок. Перед первой командой должно быть пробелов: ' + fix.value.length + ' (на четыре больше, чем перед заголовком).'
         : fix ? (fix.from === fix.to ? 'Пропущен знак «' + fix.value + '».' : 'Здесь ожидается «' + fix.value + '».')
           : 'Проверьте выражение, закрывающий знак и отступ. Команды одного блока выравниваются, а вложенный блок обычно сдвигается на четыре пробела.';
-      diagnostics.push({ from, to: Math.min(code.length, to), word: word?.text || '', fix, message });
+      diagnostics.push({ from, to: Math.min(code.length, to), linePosition: error.from, word: word?.text || '', fix, message });
       if (diagnostics.length >= 30) break;
     }
-    if (suggest && !errors.length && declarations.size < 350) {
+    if (suggest && diagnostics.length < 30 && declarations.size < 350) {
       const guesses = new Map();
       const callable = new Set(['print', 'input', 'range', 'len', 'list', 'dict', 'str', 'int', ...declarations]);
       for (const word of words) {
         if (word.fixed || word.declared || word.imported || word.property || declarations.has(word.text.normalize('NFKC'))) continue;
         const lineStart = code.lastIndexOf('\n', word.from - 1) + 1;
-        if (/^\s*(?:from|import)\b/u.test(code.slice(lineStart, word.from))) continue;
-        const call = /^\s*\(/u.test(code.slice(word.to));
+        if (diagnosedLines.has(lineStart) || /^\s*(?:from|import)\b/u.test(code.slice(lineStart, word.from))) continue;
+        const call = word.functionName;
         if (word.text.length < 3) continue;
         const key = Number(call) + word.text;
         let similar = guesses.get(key);
@@ -182,9 +183,10 @@
     }
     let line = 1;
     let newline = code.indexOf('\n');
-    diagnostics.sort((left, right) => left.from - right.from);
+    const position = item => item.linePosition ?? item.from;
+    diagnostics.sort((left, right) => position(left) - position(right));
     for (const item of diagnostics) {
-      while (newline !== -1 && newline < item.from) {
+      while (newline !== -1 && newline < position(item)) {
         line++;
         newline = code.indexOf('\n', newline + 1);
       }
@@ -308,19 +310,26 @@
     }
     let lastFormat;
     let lastFile;
-    function refresh() {
+    function refresh(check = true) {
       const code = field.value;
       const format = field.dataset.формат || 'python';
       const file = field.dataset.файл || (format === 'python' ? 'main.py' : '');
-      if (version === code && lastFormat === format && lastFile === file) { sync(); return; }
+      if (check && version === code && lastFormat === format && lastFile === file) { sync(); return; }
       card.hidden = true;
       const palette = window.ЦветаКода;
-      const language = format === 'двоичный' ? '' : palette.language(file, code);
+      const language = format === 'двоичный' ? '' : format === 'python' ? 'py' : palette.language(file, code);
       const python = palette.pythonFile(language);
       field.parentElement.toggleAttribute('data-раскраска', Boolean(language));
-      const analysis = python ? analyzeSource(code) : null;
+      const analysis = python ? analyze(code, parser, check) : null;
       const decorations = palette.sourceRanges(file, code, language, analysis);
       draw(code, decorations);
+      if (!check) {
+        snapshot = analysis || { words: [], diagnostics: [], declarations: new Set() };
+        summary.textContent = 'Подсветка доступна. Проверку синтаксиса завершить не удалось.';
+        list.replaceChildren();
+        sync();
+        return;
+      }
       lastFormat = format;
       lastFile = file;
       version = code;
