@@ -466,7 +466,7 @@ body.экран-исходника { overflow: hidden; }
 [data-раскраска], [data-раскраска] #цвет-исходника, [data-раскраска] .cm-content { color: var(--приглушённый); }
 [data-раскраска="python"], [data-раскраска="python"] #цвет-исходника, [data-раскраска="python"] .cm-content { color: var(--код-синтаксис); }
 .python-ошибка, .python-ошибка :is(.py, .own, .цвет-кода-function, .цвет-кода-variable, .цвет-кода-import) { color: var(--код-ошибка); }
-.строки-исходника { display: block; min-width: max-content; }
+.строки-исходника { display: block; }
 .строка-исходника {
   display: block;
   position: relative;
@@ -488,7 +488,8 @@ body.экран-исходника { overflow: hidden; }
 [data-github-preview] > pre, .код-урока > pre {
   overflow: auto;
   max-height: 52vh;
-  white-space: pre;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
 }
 
 .код-урока .разворот { padding: .2em .6em; }

@@ -450,11 +450,36 @@ field.addEventListener('input', () => {
   const key = fileKey(id, file.path);
   storage('readwrite', store => store.put(file, key)).catch(reportFailure);
 });
-function downloadCopy(blob, path) {
+async function downloadCopy(blob, path) {
+  const name = path.split('/').pop();
+  if (typeof window.showSaveFilePicker === 'function') {
+    let handle;
+    try {
+      handle = await window.showSaveFilePicker({ suggestedName: name });
+    } catch (error) {
+      if (error.name === 'AbortError') return;
+      if (!['SecurityError', 'NotAllowedError'].includes(error.name)) {
+        reportFailure();
+        return;
+      }
+    }
+    if (handle) {
+      let writer;
+      try {
+        writer = await handle.createWritable();
+        await writer.write(blob);
+        await writer.close();
+      } catch {
+        await writer?.abort().catch(() => {});
+        reportFailure();
+      }
+      return;
+    }
+  }
   const url = URL.createObjectURL(blob);
   const link = document.createElement('a');
   link.href = url;
-  link.download = path.split('/').pop();
+  link.download = name;
   link.click();
   setTimeout(() => URL.revokeObjectURL(url), 30000);
 }
