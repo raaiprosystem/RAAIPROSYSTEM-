@@ -5,7 +5,7 @@
   const content = [
     [
       ['1. Буквы и звуки', '1. Letters and sounds', '1. 字母与音素'],
-      ['Название буквы и её звук в слове могут отличаться. Буква A называется /eɪ/, а в cat звучит /æ/. Между косыми чертами — МФА (IPA). Знак ˈ стоит перед ударным слогом. Слушайте слова и повторяйте за голосом.', 'Letter names and the sounds they spell can differ. The letter A is called /eɪ/, but it spells /æ/ in cat. Slashes enclose IPA. The mark ˈ comes before the stressed syllable. Listen and repeat.', '字母名称和它在单词中的读音可能不同。A 的名称是 /eɪ/，在 cat 中读 /æ/。斜线内是国际音标，ˈ 标在重读音节前。请听录音并跟读。'],
+      ['Название буквы и её звук в слове могут отличаться. Буква A называется /eɪ/, а в cat звучит /æ/. В cat буква a стоит в закрытом ударном слоге: после неё идёт согласная t. Звук /æ/ можно приблизительно передать как открытое «э»: рот шире, чем для русского «э». Между косыми чертами — МФА (IPA). Знак ˈ стоит перед ударным слогом. Слушайте слова и повторяйте за голосом.', 'Letter names and the sounds they spell can differ. The letter A is called /eɪ/, but it spells /æ/ in cat. Slashes enclose IPA. The mark ˈ comes before the stressed syllable. Listen and repeat.', '字母名称和它在单词中的读音可能不同。A 的名称是 /eɪ/，在 cat 中读 /æ/。斜线内是国际音标，ˈ 标在重读音节前。请听录音并跟读。'],
       'cat|kæt|кошка|cat|猫;class|klæs|класс|class|类;print|prɪnt|вывести на экран|print output|输出'
     ],
     [
@@ -20,7 +20,7 @@
     ],
     [
       ['4. OO и U: когда звучат по-разному', '4. The different sounds of OO and U', '4. OO 与 U 的不同读音'],
-      ['В food и loop сочетание oo даёт /u/, в book и look — /ʊ/, а в blood и flood — /ʌ/. В отдельных словах встречается и другой звук, например door /dɔr/. У буквы u тоже несколько чтений: run /rʌn/, put /pʊt/, rule /rul/, use /jus/ (существительное). Буквы вокруг помогают угадать, но надёжного правила для всех слов здесь нет. Сравнивайте пары и сверяйте новые слова по словарю.', 'In food and loop, oo spells /u/; in book and look, it spells /ʊ/; in blood and flood, /ʌ/. A few words have another sound, such as door /dɔr/. U also has several readings: run /rʌn/, put /pʊt/, rule /rul/, and the noun use /jus/. The letters around it offer clues, but no single rule covers these words. Compare pairs and check new words in a dictionary.', 'food 和 loop 的 oo 读 /u/，book 和 look 读 /ʊ/，blood 和 flood 读 /ʌ/，door 则读 /ɔr/。字母 u 也有不同读法，如 run /rʌn/、put /pʊt/、rule /rul/，以及名词 use /jus/。周围字母可以提供线索，遇到新词请查词典。'],
+      ['В food и loop сочетание oo даёт /u/ (примерно «у»), в book и look — /ʊ/ (короткое расслабленное «у»), а в blood и flood — /ʌ/ (приблизительно «а»). В отдельных словах встречается и другой звук, например door /dɔr/. У буквы u тоже несколько чтений: run /rʌn/, put /pʊt/, rule /rul/, use /jus/ (существительное). Буквы вокруг помогают угадать, но надёжного правила для всех слов здесь нет. Сравнивайте пары и сверяйте новые слова по словарю.', 'In food and loop, oo spells /u/; in book and look, it spells /ʊ/; in blood and flood, /ʌ/. A few words have another sound, such as door /dɔr/. U also has several readings: run /rʌn/, put /pʊt/, rule /rul/, and the noun use /jus/. The letters around it offer clues, but no single rule covers these words. Compare pairs and check new words in a dictionary.', 'food 和 loop 的 oo 读 /u/，book 和 look 读 /ʊ/，blood 和 flood 读 /ʌ/，door 则读 /ɔr/。字母 u 也有不同读法，如 run /rʌn/、put /pʊt/、rule /rul/，以及名词 use /jus/。周围字母可以提供线索，遇到新词请查词典。'],
       'food|fud|еда|food|食物;loop|lup|цикл|loop|循环;book|bʊk|книга|book|书;look|lʊk|смотреть|look|看;blood|blʌd|кровь|blood|血;flood|flʌd|поток, затопление|flood|洪水;door|dɔr|дверь|door|门;cut|kʌt|резать|cut|切;put|pʊt|положить|put|放;rule|rul|правило|rule|规则;use|jus|использование (существительное)|use (noun)|使用（名词）'
     ],
     [
@@ -50,6 +50,26 @@
     ]
   ];
 
+  const patterns = [
+  "A → /eɪ/ (name); A → /æ/ (cat)",
+  "A → /æ/ (cat, map); E → /ɛ/ (set); I → /ɪ/ (bit); O → /ɑ/ (not); U → /ʌ/ (run)",
+  "A–E → /eɪ/ (cap → cape); I–E → /aɪ/ (bit → bite); O–E → /oʊ/ (hop → hope); U–E → /ju/ (cub → cube); GO → /ɡoʊ/; HAVE, GIVE → /hæv/, /ɡɪv/",
+  "OO → /u/ (food, loop); OO → /ʊ/ (book, look); OO → /ʌ/ (blood, flood); OOR → /ɔr/ (door); U → /ʌ/ (run); U → /ʊ/ (put); U → /u/ (rule); U–E → /ju/ (use)",
+  "AI / AY → /eɪ/ (wait, day); EE / EA → /i/ (sleep, read); EA → /ɛ/ (head); OA / OW → /oʊ/ (load, show); OW / OU → /aʊ/ (now, out); OU → /u/ (group); OI / OY → /ɔɪ/ (coin, boy); AU / AW → /ɔ/ (author, saw); IGH → /aɪ/ (night); EW → /u/ (grew)",
+  "AR → /ɑr/ (start); OR → /ɔr/ (short); ER / IR / UR → /ɝ/ (term, bird, turn); A → /ə/ (about)",
+  "SH → /ʃ/ (ship); CH / TCH → /tʃ/ (chip, catch); CH → /k/ (school); TH → /θ/ (thin); TH → /ð/ (this); NG → /ŋ/ (string); CK → /k/ (back); QU → /kw/ (quit); WH → /w/ (when); WH → /h/ (who); DGE → /dʒ/ (edge); STR / PR → /str/, /pr/ (string, print)",
+  "C → /s/ (cell); C → /k/ (cat); G → /dʒ/ (merge); G → /ɡ/ (get); Y → /j/ (yes); Y → /aɪ/ (try); Y → /i/ (happy); PH → /f/ (phone); GH → /f/ (enough); GH → ∅ (night); KN → /n/ (know); WR → /r/ (write); MB → /m/ (lamb); TION → /ʃən/ (function); SION → /ʒən/ (vision); SION → /ʃən/ (mission)"
+];
+  const extraExamples = [
+  "",
+  "",
+  "cap|kæp|кепка|cap|帽子;cape|keɪp|плащ|cape|斗篷;hop|hɑp|прыгать|hop|跳;hope|hoʊp|надеяться|hope|希望;cub|kʌb|детёныш|cub|幼兽;cube|kjub|куб|cube|立方体",
+  "",
+  "day|deɪ|день|day|天;author|ˈɔθɚ|автор|author|作者;saw|sɔ|пила|saw|锯;night|naɪt|ночь|night|夜晚;grew|ɡru|вырос|grew|成长了",
+  "bird|bɝd|птица|bird|鸟;turn|tɝn|поворачивать|turn|转动",
+  "catch|kætʃ|ловить|catch|抓住;school|skul|школа|school|学校;back|bæk|назад|back|返回;quit|kwɪt|выйти|quit|退出;when|wɛn|когда|when|何时;who|hu|кто|who|谁;edge|ɛdʒ|край|edge|边缘",
+  "happy|ˈhæpi|счастливый|happy|快乐的;know|noʊ|знать|know|知道;lamb|læm|ягнёнок|lamb|小羊;vision|ˈvɪʒən|зрение|vision|视力;mission|ˈmɪʃən|миссия|mission|任务"
+];
   const languageIndex = { ru: 0, en: 1, zh: 2 };
   const make = (tag, text) => {
     const node = document.createElement(tag);
@@ -59,12 +79,17 @@
 
   function render() {
     const index = languageIndex[window.ЯзыкШколы.current()];
-    const expanded = [...topics.children].map(topic => topic.open);
     topics.replaceChildren(...content.map(([title, rule, examples], position) => {
-      const topic = make('details');
-      topic.open = expanded[position] ?? position === 0;
+      const topic = make('section');
+      topic.className = 'группа-чтения';
+      const patternsList = make('ul');
+      patternsList.className = 'сочетания-чтения';
+      for (const pattern of (patterns[position] || '').split('; ').filter(Boolean)) {
+        patternsList.append(make('li', pattern));
+      }
       const list = make('ul');
-      for (const example of examples.split(';')) {
+      const allExamples = [examples, extraExamples[position]].filter(Boolean).join(';');
+      for (const example of allExamples.split(';')) {
         const [word, ipa, ...meanings] = example.split('|');
         const row = make('li');
         const audio = make('button', word);
@@ -81,7 +106,9 @@
         row.append(audio, pronunciation, gloss, dictionary);
         list.append(row);
       }
-      topic.append(make('summary', title[index]), make('p', rule[index]), list);
+      topic.append(make('h3', title[index]), make('p', rule[index]));
+      if (patternsList.childElementCount) topic.append(patternsList);
+      topic.append(list);
       return topic;
     }));
   }

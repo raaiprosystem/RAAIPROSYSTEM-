@@ -118,12 +118,12 @@ button:active:not(:disabled), .разделы a:active { transform: translateY(3
 .подокно .языки { flex-wrap: wrap; padding: 0; }
 #чтение-английского [role="status"]:empty { display: none; }
 [data-english-topics] { display: grid; gap: .55rem; }
-[data-english-topics] details {
+[data-english-topics] .группа-чтения {
   padding: .6rem .8rem;
   border: 1px solid var(--контур);
   border-radius: 12px;
 }
-[data-english-topics] summary, .источники-чтения summary { cursor: pointer; font-weight: 700; }
+[data-english-topics] .группа-чтения h3, .источники-чтения summary { cursor: pointer; font-weight: 700; }
 [data-english-topics] ul { display: grid; gap: .4rem; margin: .6rem 0 0; padding: 0; list-style: none; }
 [data-english-topics] li {
   display: grid;
@@ -134,6 +134,8 @@ button:active:not(:disabled), .разделы a:active { transform: translateY(3
   border-top: 1px solid var(--контур);
 }
 [data-english-topics] li button { margin: 0; padding: .35rem .5rem; }
+[data-english-topics] .сочетания-чтения { margin-block: .6rem; }
+[data-english-topics] .сочетания-чтения li { display: block; padding-block: .2rem; }
 [data-english-topics] li button::before { content: "▷ "; }
 #чтение-английского a { color: #a7eaff; }
 .источники-чтения { margin-top: .75rem; }

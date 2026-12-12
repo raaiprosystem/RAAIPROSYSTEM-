@@ -178,7 +178,7 @@
   ["В выделенных строках нет отдельного шага разбора. Можно расширить выделение до целой конструкции.",["There is no lesson step for these lines. Expand the selection to include the whole statement.","所选行没有独立的讲解步骤。可扩大选择范围以包含完整语句。"]],
   ["Чтение EN",["Read EN","英语拼读"]],
   ["Как читать по-английски",["How to read English words","英语单词拼读"]],
-  ["Откройте правило и нажмите на английское слово, чтобы услышать его. В косых чертах дана транскрипция IPA для американского английского.",["Open a rule and tap an English word to hear it. Slashes surround the American English IPA transcription.","展开规则，然后点击英语单词收听发音。斜线内为美式英语的国际音标。"]],
+  ["Все группы правил видны сразу. Найдите букву или сочетание в списке. Нажмите на слово, чтобы услышать его. /…/ — запись звука, ∅ — буква не произносится. Примеры даны в американском произношении.",["All rule groups are visible. Find a letter or spelling pattern and tap a word to hear it. /…/ shows the sound and ∅ marks a silent letter. Examples use American pronunciation.","所有规则分组均直接显示。找到字母或字母组合，点击单词收听发音。/…/ 表示音标，∅ 表示字母不发音。示例采用美式发音。"]],
   ["Голос устройства недоступен. Откройте Cambridge и нажмите на значок звука.",["The device voice is unavailable. Open Cambridge and tap the speaker icon.","设备语音不可用。请打开剑桥词典并点击扬声器图标。"]],
   ["Источники",["Sources","参考资料"]],
   ["Прослушать",["Listen to","收听"]],
