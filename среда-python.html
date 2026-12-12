@@ -1,0 +1,77 @@
+<!doctype html>
+<html lang="ru">
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy"
+      content="default-src 'none'; script-src 'unsafe-inline' 'unsafe-eval' https://cdn.jsdelivr.net/pyodide/v0.28.3/full/; worker-src blob:; connect-src https://cdn.jsdelivr.net/pyodide/v0.28.3/full/; base-uri 'none'; form-action 'none'">
+<title>Изолированное выполнение Python</title>
+<script>
+'use strict';
+
+// This document is loaded in an iframe with allow-scripts and an opaque origin.
+const runtime = 'https://cdn.jsdelivr.net/pyodide/v0.28.3/full/';
+const startWorker = runtime => {
+  const maxOutput = 24000;
+  self.onmessage = async ({ data: { code, input } }) => {
+    self.onmessage = null;
+    let python;
+    try {
+      importScripts(runtime + 'pyodide.js');
+      python = await loadPyodide({ indexURL: runtime });
+    } catch {
+      postMessage({ state: 'unavailable' });
+      return;
+    }
+    let length = 0;
+    let trimmed = false;
+    const stdout = [];
+    const stderr = [];
+    const capture = buffer => line => {
+      const remaining = maxOutput - length;
+      if (line.length >= remaining) trimmed = true;
+      if (!remaining) return;
+      const text = line.slice(0, remaining) + (line.length < remaining ? '\n' : '');
+      buffer.push(text);
+      length += text.length;
+    };
+    const lines = input ? input.split(/\r?\n/) : [];
+    let lineIndex = 0;
+    python.setStdin({ stdin: () => lines[lineIndex++] ?? null, isatty: false });
+    python.setStdout({ batched: capture(stdout) });
+    python.setStderr({ batched: capture(stderr) });
+    postMessage({ state: 'running' });
+    let error = '';
+    let line = '';
+    try {
+      python.runPython(code, { filename: '<school>' });
+    } catch (exception) {
+      const trace = String(exception).trim();
+      for (const match of trace.matchAll(/^  File "<school>", line (\d+)/gm)) line = match[1];
+      const start = trace.indexOf('  File "<school>", line ');
+      error = (start < 0 ? trace : trace.slice(start)).slice(-6000);
+    }
+    postMessage({ state: error ? 'error' : 'success', stdout: stdout.join(''), stderr: stderr.join(''), error, line, trimmed });
+  };
+};
+function connect(event) {
+  if (parent === window || self.origin !== 'null' || event.source !== parent || event.data !== 'python-runner' || event.ports.length !== 1) return;
+  window.removeEventListener('message', connect);
+  const channel = event.ports[0];
+  const workerURL = URL.createObjectURL(new Blob(
+    ['(', startWorker.toString(), ')(', JSON.stringify(runtime), ');'], { type: 'text/javascript' }
+  ));
+  try {
+    const worker = new Worker(workerURL);
+    channel.onmessage = ({ data }) => worker.postMessage(data);
+    worker.onmessage = ({ data }) => channel.postMessage(data);
+    worker.onerror = () => channel.postMessage({ state: 'unavailable' });
+    channel.postMessage({ state: 'ready' });
+  } catch {
+    channel.postMessage({ state: 'unavailable' });
+  } finally {
+    URL.revokeObjectURL(workerURL);
+  }
+}
+window.addEventListener('message', connect);
+</script>
+</html>
+

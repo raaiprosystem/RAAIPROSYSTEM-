@@ -187,6 +187,7 @@
 <script src="codemirror/bundle.js?v=55"></script>
 <script src="клавиатура-python.js"></script>
 <script src="проверка-python.js?v=55"></script>
+<script src="запуск-python.js"></script>
 <script>
 const уроки=[
 ['Переменная','лимит'+' = '+'2','Какое имя придумал разработчик?',['лимит','=','оба'],0,'лимит — свободное имя. Знак = присваивает значение.','присваивание',['Создаётся имя лимит.','Ему присваивается число 2.']],
@@ -525,6 +526,27 @@ const разворот = $('развернуть-исходник');
 const редактор = window.РедакторPython?.mount(полеИсходника, цветИсходника, записи);
 const проверитьИсходник = window.УстановитьПроверкуPython?.({field:полеИсходника,overlay:цветИсходника,panel:панельИсходника,dictionary:словарьДляКода,speak:произнестиТермин,sync:прокруткаИсходника,editor:редактор});
 window.КлавиатураPython?.mount(полеИсходника.parentElement, key => window.КлавиатураPython.insert(полеИсходника, редактор, key));
+const областьИсходника = полеИсходника.parentElement;
+const клавиатураИсходника = областьИсходника.nextElementSibling;
+const запускИсходника = window.ЗапускPython?.mount(
+  клавиатураИсходника?.matches('.клавиатура-python') ? клавиатураИсходника : областьИсходника,
+  () => {
+    const {пространство,файл,формат} = полеИсходника.dataset;
+    const имя = файл || $('имя-файла-редактора').textContent.trim();
+    const код = полеИсходника.value;
+    const цвета = window.ЦветаКода;
+    if (формат === 'двоичный' || (цвета && !цвета.pythonFile(цвета.language(имя, код)))) return null;
+    return {id: [пространство, имя, формат].join('\n'), code: код};
+  }
+);
+const кодУрока = $('код');
+const запускУрока = window.ЗапускPython?.mount(кодУрока, () => {
+  const code = кодУрока.textContent;
+  return {id: code, code};
+});
+if (запускУрока) {
+  new MutationObserver(запускУрока.refresh).observe(кодУрока, {childList:true, subtree:true, characterData:true});
+}
 function прокруткаИсходника() {
   if (редактор) return;
   цветИсходника.scrollTop = полеИсходника.scrollTop;
@@ -533,6 +555,7 @@ function прокруткаИсходника() {
 let таймерРазбора;
 let разобранныйФайл;
 function обновитьИсходник(событие) {
+  запускИсходника?.refresh();
   clearTimeout(таймерРазбора);
   const файл = [полеИсходника.dataset.пространство, полеИсходника.dataset.файл, полеИсходника.dataset.формат].join('\n');
   const разобрать = () => {

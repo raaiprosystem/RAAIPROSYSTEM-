@@ -560,3 +560,26 @@ body.экран-исходника { overflow: hidden; }
 .практика-python > .слои-исходника { display: flex; flex-direction: column; }
 .практика-python [data-practice-colors], .практика-python .редактор-codemirror > textarea { display: none; }
 .полный-код-урока .практика-python { flex: 1; min-height: 0; overflow: auto; }
+
+.запуск-python {
+  margin-block: .75rem;
+  padding: .65rem;
+  border: 1px solid rgba(135, 219, 255, .36);
+  border-radius: 1em;
+  background: rgba(5, 39, 73, .37);
+}
+.запуск-python [hidden] { display: none; }
+.действия-запуска-python { display: flex; flex-wrap: wrap; gap: .45rem; }
+.запуск-python details { margin-top: .55rem; }
+.запуск-python summary { cursor: pointer; }
+.запуск-python textarea { display: block; width: 100%; margin-top: .3rem; }
+.запуск-python p:empty, .запуск-python section:empty { display: none; }
+.запуск-python h3 { margin: .55rem 0 .25rem; }
+.запуск-python pre {
+  max-height: 14rem;
+  margin: 0;
+  overflow: auto;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+  user-select: text;
+}

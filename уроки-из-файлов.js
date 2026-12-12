@@ -444,6 +444,12 @@
     }
     keyboard.insert(practiceCode, practiceEditor, key);
   });
+  const lessonRun = window.ЗапускPython?.mount(practiceKeyboard, () => {
+    const file = visibleFile.get(source);
+    if (!file?.pythonAnalysis) return null;
+    const code = practiceFile === file ? practiceCode.value : file.sourceText;
+    return {id: file, code};
+  });
   const expand = panel.querySelector('[data-lesson-expand]');
   const expandedCode = document.createElement('dialog');
   expandedCode.className = 'полный-код-урока';
@@ -567,6 +573,7 @@
     if (practiceFile !== file) closePractice();
     showSource(source, file, step.line);
     practiceKeyboard.hidden = !file.pythonAnalysis;
+    lessonRun?.refresh();
     showDiagnostics(file);
     const stepLabel = step.label || step.title;
     title.replaceChildren((stepIndex + 1) + ' / ' + file.steps.length + ' · ', stepLabel);

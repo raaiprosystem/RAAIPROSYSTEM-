@@ -185,3 +185,54 @@ export function mountMozgusha(host) {
     if (invite.value.trim() || saved) request('/analyze', { source });
   }), button('Моя история', () => request('/history')), walkthrough, status, result);
 }
+
+export function explainExecution(report, target) {
+  const hints = {
+    SyntaxError: 'Проверьте двоеточие, кавычки и парность скобок в указанной строке и строке выше.',
+    IndentationError: 'После строки с двоеточием строки внутри блока обычно сдвигают на четыре пробела относительно заголовка блока.',
+    TabError: 'Замените табуляцию пробелами и выровняйте команды одного блока на одном уровне.',
+    NameError: 'Сверьте написание имени и проверьте, определено ли оно до использования. Регистр букв важен.',
+    ZeroDivisionError: 'В этой операции делитель оказался равен нулю. Проверьте значение делителя перед делением.',
+    TypeError: 'Проверьте типы значений в этой операции. Например, строку и число нельзя сложить напрямую.',
+    ValueError: 'Тип значения подходит, но Python не может использовать само значение. Например, int() не преобразует строку «abc» в число.',
+    IndexError: 'Проверьте длину списка и индекс. Первый элемент находится под индексом 0.',
+    KeyError: 'Проверьте, есть ли такой ключ в словаре, прежде чем брать по нему значение.',
+    ModuleNotFoundError: 'Проверьте название модуля и доступность импорта в браузерном Python.',
+    ImportError: 'Проверьте название модуля и доступность импорта в браузерном Python.',
+    AttributeError: 'Проверьте, поддерживает ли объект указанное свойство или метод.',
+    EOFError: 'Откройте «Ввод для программы» и добавьте по одной строке на каждый вызов input().',
+    FileNotFoundError: 'Проверьте путь. Запуск видит файлы своей среды Python.',
+    RecursionError: 'Проверьте, когда рекурсивный вызов заканчивается и приближаются ли аргументы к этому условию.',
+  };
+  const make = (tag, text) => {
+    const node = document.createElement(tag);
+    node.textContent = text;
+    return node;
+  };
+  target.replaceChildren(make('h3', 'Мозгуша о запуске'));
+  const line = report.line;
+  if (line) {
+    const number = make('p', '');
+    number.append(make('span', 'Строка ошибки'), ' ', line);
+    target.append(number, make('pre', report.source.split(/\r?\n/)[Number(line) - 1] || ''));
+  }
+  const exception = report.error.match(/^([A-Za-z_]\w*)(?=:|$)/gm)?.at(-1);
+  let advice;
+  if (report.state === 'timeout') {
+    advice = 'Посмотрите, меняется ли условие выхода из цикла. Для большого объёма данных попробуйте запустить короткий пример.';
+  } else if (report.state === 'error') {
+    advice = hints[exception] || 'Начните с указанной строки и проверьте значения, которые она использует.';
+  } else {
+    advice = report.stdout
+      ? 'Код завершился без исключения. Посмотрите, какие команды в коде сформировали вывод.'
+      : 'Код завершился без исключения. Добавьте print(), если хотите увидеть значение на экране.';
+  }
+  target.append(make('p', advice));
+  const walkthrough = document.createElement('details');
+  const content = document.createElement('div');
+  walkthrough.append(make('summary', 'Разбор кода'), content);
+  walkthrough.addEventListener('toggle', () => {
+    if (walkthrough.open && !content.hasChildNodes()) explainSource(report.source, content);
+  });
+  target.append(walkthrough);
+}
