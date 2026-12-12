@@ -20,9 +20,7 @@
   const maxTotal = 6 * 1024 * 1024;
   const maxFiles = 100;
   const utf8 = new TextDecoder('utf-8', { fatal: true });
-  const supported = (name, code) => !ignored.test(name) && window.ЦветаКода.supported(name, code);
-  const canLoad = name => !ignored.test(name)
-    && (window.ЦветаКода.supported(name) || window.ЦветаКода.canDetectFromContents(name));
+  const canLoad = name => !ignored.test(name);
   const isPython = file => window.ЦветаКода.pythonFile(file.language);
   const filename = name => name.split('/').at(-1);
   const number = value => String(value);
@@ -125,7 +123,7 @@
           steps.push({ title: key, line: Math.max(0, line), explanation: meanings[key] || 'Поле конфигурации ' + key + '.', detail: detail?.slice(0, 220), key, value, kind: 'config' });
         }
       }
-    } else {
+    } else if (language) {
       const state = { quote: '' };
       const counts = new Map();
       for (const [line, raw] of lines.entries()) {
@@ -229,17 +227,21 @@
   }
 
   const visibleFile = new WeakMap();
+  const termCards = new WeakMap();
   function showSource(reader, file, current) {
     if (visibleFile.get(reader) !== file) {
       const output = document.createDocumentFragment();
       const palette = window.ЦветаКода;
       const code = file.lines.join('\n');
+      file.sourceText = code;
+      const card = termCards.get(reader);
+      if (card) card.hidden = true;
       const language = palette.language(file.name, code);
       if (palette.pythonFile(language)) file.pythonAnalysis ??= window.РазобратьPython(code);
       const ranges = palette.sourceRanges(file.name, code, language, file.pythonAnalysis).sort((a, b) => a.from - b.from);
       if (language) reader.dataset.раскраска = palette.pythonFile(language) ? 'python' : '';
       else reader.removeAttribute('data-раскраска');
-      const status = reader.parentElement.previousElementSibling;
+      const status = (card || reader.parentElement).previousElementSibling;
       if (status?.hasAttribute('data-язык-исходника')) {
         status.hidden = Boolean(language) || !code.trim();
         status.textContent = status.hidden ? '' : palette.plainTextStatus;
@@ -253,6 +255,7 @@
         const row = document.createElement('span');
         row.className = 'строка-исходника';
         row.dataset.line = index + 1;
+        row.dataset.offset = offset;
         const end = offset + line.length;
         active = active.filter(part => part.to > offset);
         while (nextRange < ranges.length && ranges[nextRange].from < end) active.push(ranges[nextRange++]);
@@ -270,7 +273,41 @@
     if (current !== undefined) reader.children[current]?.setAttribute('aria-current', 'true');
   }
 
+  function showTerm(reader, event) {
+    const selection = document.getSelection();
+    if (selection && !selection.isCollapsed) return;
+    const file = visibleFile.get(reader);
+    const row = event.target.closest('[data-offset]');
+    if (!file || !row || !reader.contains(row)) return;
+    const position = document.caretPositionFromPoint?.(event.clientX, event.clientY);
+    const range = position ? undefined : document.caretRangeFromPoint?.(event.clientX, event.clientY);
+    const node = position?.offsetNode ?? range?.startContainer;
+    const offset = position?.offset ?? range?.startOffset;
+    if (!node || !row.contains(node)) return;
+    const prefix = document.createRange();
+    prefix.setStart(row, 0);
+    prefix.setEnd(node, offset);
+    const term = window.ЦветаКода.termAt(file.sourceText, Number(row.dataset.offset) + prefix.toString().length, file.pythonAnalysis);
+    if (!term) return;
+
+    let card = termCards.get(reader);
+    if (!card) {
+      card = document.createElement('div');
+      card.className = 'панель карточка-проверки-python';
+      reader.parentElement.before(card);
+      termCards.set(reader, card);
+    }
+    window.КарточкаТермина(term.text, window.СловарьДляКода(term.text), card, window.ПроизнестиСловоКода, {
+      role: term.role,
+      озвучить: true,
+      закрыть: () => { card.hidden = true; },
+    });
+    card.hidden = false;
+    card.scrollIntoView({ block: 'nearest' });
+  }
+
   function watchSelection(reader, change) {
+    reader.addEventListener('click', event => showTerm(reader, event));
     let selected;
     const set = value => {
       selected = value;
@@ -293,13 +330,17 @@
       const file = visibleFile.get(reader);
       if (file) set({ first, last, text: file.lines.slice(first - 1, last).join('\n') });
     });
-    return { get: () => selected, reset: () => set(undefined) };
+    return { get: () => selected, reset() {
+      set(undefined);
+      const card = termCards.get(reader);
+      if (card) card.hidden = true;
+    } };
   }
 
   window.ПросмотрКода = {
     show: (reader, name, text) => showSource(reader, sourceFile(name, text)),
     watchSelection,
-    canStudy: (name, bytes, code) => bytes <= maxFile && supported(name, code),
+    canStudy: bytes => bytes <= maxFile,
     study(detail) {
       const show = () => panel.dispatchEvent(new CustomEvent('raaiprosystem:study-file', { detail }));
       if (document.getElementById('обучение').hidden) {
@@ -514,7 +555,6 @@
       try {
         const text = await read();
         if (text.includes('\0')) throw Error('двоичный файл');
-        if (!supported(name, text)) { skip(name, 'формат не поддерживается'); return; }
         const file = buildFile(name, text);
         loaded.push(file);
         total += size;
@@ -530,10 +570,8 @@
           await unpack(file, (name, size, read) => add(name, size, async () => utf8.decode(await read())), skip, canLoad);
         }
         catch (error) { skip(file.name, error.message || 'не удалось прочитать ZIP'); }
-      } else if (canLoad(file.name)) {
-        await add(file.name, file.size, async () => utf8.decode(await file.arrayBuffer()));
       } else {
-        skip(file.name, 'формат не поддерживается');
+        await add(file.name, file.size, async () => utf8.decode(await file.arrayBuffer()));
       }
     }
     if (request !== loadId) return;

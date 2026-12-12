@@ -6,6 +6,7 @@ const input = byId('файл-редактора');
 const field = byId('вводкода');
 const saveCopy = byId('сохранить-копию-редактора');
 const closeFile = byId('закрыть-файл-редактора');
+const studyOpened = byId('разобрать-файл-редактора');
 const panel = byId('пространства-редактора');
 const fileButton = byId('кнопка-файла-редактора');
 const upload = byId('загрузить-файлы-редактора');
@@ -165,9 +166,9 @@ async function selectLocal(id, path, record) {
   actions.hidden = false;
   chosenPath.textContent = file.path;
   edit.hidden = file.format === 'двоичный';
-  study.hidden = edit.hidden || !window.ПросмотрКода.canStudy(file.path, file.blob.size);
+  study.hidden = edit.hidden || !window.ПросмотрКода.canStudy(file.blob.size);
   report(study.hidden ? localize(edit.hidden ? 'Этот формат можно скачать. Для урока выберите файл с кодом.' :
-    'Этот файл можно открыть в редакторе. Для урока выберите поддерживаемый файл с кодом до 512 КБ.') : '');
+    'Этот файл можно открыть в редакторе. Для урока выберите текстовый файл до 512 КБ.') : '');
 }
 
 export function goToEditor() {
@@ -189,18 +190,21 @@ edit.addEventListener('click', async () => {
   } catch { reportFailure(); }
 });
 
-async function studyLocal(id, path) {
+async function studyLocal(id, path, source) {
   const space = spaces.get(id);
   const file = await storage('readonly', store => store.get(fileKey(id, path)));
-  if (!file || file.format === 'двоичный' || !window.ПросмотрКода.canStudy(path, file.blob.size)) {
+  if (!file || file.format === 'двоичный' || !window.ПросмотрКода.canStudy(file.blob.size)) {
     throw new Error('Файл недоступен для урока');
   }
-  const contents = file.snapshot?.код ?? file.text;
+  const contents = source ?? file.snapshot?.код ?? file.text;
+  if (source !== undefined && !window.ПросмотрКода.canStudy(new Blob([contents]).size)) {
+    throw new Error('Для урока выберите текстовый файл до 512 КБ.');
+  }
   window.ПросмотрКода.study({
     name: path,
     contents,
     session: id,
-    catalog: space.paths.filter(name => window.ПросмотрКода.canStudy(name, 0)).map(path => ({ path })),
+    catalog: space.paths.map(path => ({ path })),
     open: name => studyLocal(id, name),
     openEditor: async fragment => {
       if (fragment) await openLessonCopy(path, contents, fragment);
@@ -246,6 +250,8 @@ function show(next, file) {
       window.dispatchEvent(new Event('raaiprosystem:файл-редактора'));
     }
     closeFile.hidden = !opened;
+    studyOpened.hidden = !opened || field.dataset.формат === 'двоичный'
+      || !window.ПросмотрКода.canStudy(opened.blob.size);
     byId('перевести').disabled = field.dataset.формат === 'двоичный';
     byId('изурока').disabled = Boolean(active);
     report(file?.format === 'двоичный' ? localize('Исходные байты сохранены. Файл можно скачать.') : '');
@@ -458,6 +464,18 @@ download.addEventListener('click', () => {
 saveCopy.addEventListener('click', () => {
   const blob = opened?.format === 'двоичный' ? opened.blob : new Blob([field.value], { type: 'text/plain;charset=utf-8' });
   downloadCopy(blob, opened?.path || byId('имя-файла-редактора').textContent || 'main.py');
+});
+studyOpened.addEventListener('click', async () => {
+  if (!active || !opened) return;
+  studyOpened.disabled = true;
+  try {
+    await studyLocal(active.id, opened.path, field.value);
+    studyOpened.closest('dialog')?.close();
+  } catch (error) {
+    report(localize(error.message));
+  } finally {
+    studyOpened.disabled = false;
+  }
 });
 closeFile.addEventListener('click', () => {
   navigation++;

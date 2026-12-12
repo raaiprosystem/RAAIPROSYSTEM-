@@ -54,6 +54,7 @@ const syntaxNodes = new Set([
   'implements', 'readonly', 'enum', 'declare', 'satisfies', 'keyof', 'infer',
   'String', 'Number', 'BooleanLiteral', 'null', 'true', 'false', 'True', 'False', 'Null',
   'ArithOp', 'CompareOp', 'LogicOp', 'BitOp', 'UpdateOp', 'Equals', 'Arrow',
+  '(', ')', '[', ']', '{', '}', ':', ',', '.', ';', 'InterpolationStart', 'InterpolationEnd',
 ]);
 const functionNodes = new Set(['FunctionDeclaration', 'FunctionExpression', 'AmbientFunctionDeclaration']);
 const functionValues = new Set(['FunctionExpression', 'ArrowFunction']);
@@ -73,6 +74,8 @@ function identifierColor(node) {
   if (moduleName(node)) return 'цвет-кода-import';
   const parent = node.parent;
   if (!parent) return '';
+  if (node.name === 'TypeDefinition') return 'own';
+  if (node.name === 'TypeName') return 'py';
   if (node.name === 'VariableDefinition') {
     let assignment = node.nextSibling;
     if (assignment?.name === 'TypeAnnotation') assignment = assignment.nextSibling;
@@ -92,7 +95,7 @@ function identifierColor(node) {
   if (node.name === 'PropertyName' || node.name === 'PrivatePropertyName') {
     const call = ['CallExpression', 'TaggedTemplateExpression'].includes(parent.parent?.name)
       && !parent.prevSibling;
-    return parent.name === 'MemberExpression' && call && !node.nextSibling ? 'цвет-кода-function' : '';
+    return parent.name === 'MemberExpression' && call && !node.nextSibling ? 'цвет-кода-function' : 'own';
   }
   return '';
 }

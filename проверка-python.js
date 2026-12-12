@@ -238,6 +238,27 @@
     return parts;
   }
 
+  function termAt(code, index, snapshot) {
+    if (snapshot) {
+      const words = snapshot.words;
+      const isTerm = item => !item.colorOnly && !item.operator;
+      const token = words.find(item => isTerm(item) && item.from <= index && index < item.to)
+        || words.find(item => isTerm(item) && item.to === index);
+      if (!token) return;
+      const color = pythonColor(token, snapshot.declarations);
+      const role = color === 'py' ? 'python' : color === 'цвет-кода-import' ? 'import'
+        : color === 'цвет-кода-function' ? 'function' : 'own';
+      return { text: token.text, role };
+    }
+    const start = code.lastIndexOf('\n', index - 1) + 1;
+    const end = code.indexOf('\n', index);
+    const line = code.slice(start, end < 0 ? code.length : end);
+    const word = [...line.matchAll(/[\p{ID_Start}_$][\p{ID_Continue}$]*/gu)].find(
+      item => start + item.index <= index && index <= start + item.index + item[0].length
+    );
+    if (word) return { text: word[0], role: '' };
+  }
+
   function paintRanges(target, code, ranges, tail = '') {
     const fragment = document.createDocumentFragment();
     const boundaries = [];
@@ -282,6 +303,7 @@
     const visual = panel.querySelector('.слои-исходника');
     const parser = window.RaaiPython.parser;
     let version = null;
+    let sourceAnalysis;
     let snapshot = { words: [], diagnostics: [], declarations: new Set() };
     function button(text, fn) {
       const item = document.createElement('button');
@@ -290,7 +312,7 @@
       item.onclick = fn;
       return item;
     }
-    function open(word, diagnostic, moveFocus = false) {
+    function open(word, diagnostic, moveFocus = false, role = '') {
       const code = field.value;
       card.hidden = false;
       card.replaceChildren();
@@ -313,8 +335,6 @@
           }));
         }
       } else {
-        const token = snapshot.words.find(item => !item.colorOnly && item.text === word);
-        const role = token?.fixed ? 'python' : token?.imported ? 'import' : token?.functionName ? 'function' : token ? 'own' : '';
         window.КарточкаТермина(word, dictionary(word), card, speak, { role, озвучить: true, закрыть: close });
       }
       if (moveFocus) card.scrollIntoView({ block: 'nearest' });
@@ -337,6 +357,7 @@
       if (language) field.parentElement.dataset.раскраска = python ? 'python' : '';
       else field.parentElement.removeAttribute('data-раскраска');
       const analysis = python ? analyze(code, parser, check) : null;
+      sourceAnalysis = analysis;
       const decorations = palette.sourceRanges(file, code, language, analysis);
       draw(code, decorations);
       if (!check) {
@@ -372,14 +393,13 @@
     function inspect(index, moveFocus) {
       const error = snapshot.diagnostics.find(item => item.from <= index && index < item.to)
         || snapshot.diagnostics.find(item => item.to === index);
-      const word = snapshot.words.find(item => !item.colorOnly && !item.operator && item.from <= index && index < item.to)
-        || snapshot.words.find(item => !item.colorOnly && !item.operator && item.to === index);
-      if (error || word) open(error?.word || word?.text, error, moveFocus);
+      const word = field.dataset.формат === 'двоичный' ? undefined : termAt(field.value, index, sourceAnalysis);
+      if (error || word) open(error?.word || word?.text, error, moveFocus, word?.role);
     }
     if (editor) { editor.inspect(inspect); return refresh; }
     visual.addEventListener('click', event => {
       if (event.target !== field || field.selectionStart !== field.selectionEnd) return;
-      if (snapshot.diagnostics.length || snapshot.words.length) inspect(field.selectionStart, false);
+      inspect(field.selectionStart, false);
     });
     field.addEventListener('keydown', event => {
       if (event.altKey && event.key === 'Enter') { event.preventDefault(); inspect(field.selectionStart, true); }
@@ -397,5 +417,6 @@
     palette.pythonFile(language) ? palette.pythonRanges(code, snapshot) : palette.ranges(name, code, language);
   palette.plainTextStatus = 'Для этого формата нет подсветки синтаксиса. Файл открыт как обычный текст.';
   palette.paint = paintRanges;
+  palette.termAt = termAt;
   window.УстановитьПроверкуPython = mount;
 })();
