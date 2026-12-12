@@ -527,3 +527,36 @@ body.экран-исходника { overflow: hidden; }
 #выбранный-локальный-файл p { margin-block: 0 .45rem; }
 .образец-цвета code { color: var(--цвет-образца); }
 .цвет-опечатки summary { text-decoration: underline dotted; text-underline-offset: .2em; }
+
+/* Встроенная клавиатура и справочник Python. */
+.клавиатура-python { flex: 0 0 auto; padding: .45rem; border-top: 1px solid var(--контур); }
+.клавиатура-python > div:first-child, .клавиатура-python section > div {
+  display: flex;
+  flex-wrap: wrap;
+  gap: .3rem;
+}
+.клавиатура-python > div:nth-child(2) { max-height: min(38vh, 15rem); overflow: auto; }
+.клавиатура-python h3, .справочник-клавиатуры h3 { margin: .6rem 0 .25rem; }
+.клавиатура-python button, .справочник-клавиатуры button {
+  min-height: 44px;
+  min-width: 44px;
+  margin: 0;
+  padding: .25rem .55rem;
+}
+.клавиатура-python button[aria-expanded="true"] { color: #042346; background: #dfff69; }
+.клавиатура-python [hidden], .код-урока > [hidden] { display: none; }
+.справочник-клавиатуры {
+  box-sizing: border-box;
+  width: min(94vw, 44rem);
+  max-height: 86dvh;
+  overflow: auto;
+  background: #09375e;
+  color: var(--текст);
+}
+.справочник-клавиатуры::backdrop { background: #03172caa; }
+.справочник-клавиатуры section button { margin: .15rem; }
+.карточка-клавиатуры pre, .карточка-проверки-python pre { overflow: auto; }
+.практика-python { min-width: 0; }
+.практика-python > .слои-исходника { display: flex; flex-direction: column; }
+.практика-python [data-practice-colors], .практика-python .редактор-codemirror > textarea { display: none; }
+.полный-код-урока .практика-python { flex: 1; min-height: 0; overflow: auto; }

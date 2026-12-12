@@ -223,7 +223,11 @@ function mount(field, overlay, entries) {
           click(event, editor) {
             if (!editor.contentDOM.contains(event.target) || !editor.state.selection.main.empty) return;
             const position = editor.posAtCoords({ x: event.clientX, y: event.clientY });
-            if (position !== null) inspect?.(position, false);
+            if (position === null) return;
+            const previous = position > 0 ? editor.coordsForChar(position - 1) : null;
+            const insidePrevious = previous && event.clientX >= previous.left && event.clientX < previous.right
+              && event.clientY >= previous.top && event.clientY < previous.bottom;
+            inspect?.(insidePrevious ? position - 1 : position, false);
           },
         }),
         EditorView.updateListener.of(update => {
@@ -275,8 +279,12 @@ function mount(field, overlay, entries) {
       }
       view.focus();
     },
-    replace(from, to, insert) {
-      view.dispatch({ changes: { from, to, insert }, selection: { anchor: from + insert.length }, scrollIntoView: true });
+    indent(less) {
+      (less ? indentLess : indentMore)(view);
+      view.focus();
+    },
+    replace(from, to, insert, caret = from + insert.length) {
+      view.dispatch({ changes: { from, to, insert }, selection: { anchor: caret }, scrollIntoView: true });
       view.focus();
     },
   };

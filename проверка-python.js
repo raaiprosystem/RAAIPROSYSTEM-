@@ -89,7 +89,7 @@
       const node = ref.node;
       if (ref.name === 'String' || ref.name === 'FormatString' || ref.name === 'Comment') {
         hidden.push({ from: ref.from, to: ref.to, format: ref.name === 'FormatString' });
-        syntax.push({ from: ref.from, to: ref.to, text: '', pythonText: true, colorOnly: true });
+        syntax.push({ from: ref.from, to: ref.to, text: '', pythonText: true, format: ref.name === 'FormatString', colorOnly: true });
         if (ref.name !== 'Comment') {
           const value = code.slice(ref.from, ref.to);
           const opening = /^[a-z]*("""|'''|"|')/i.exec(value);
@@ -354,6 +354,8 @@
       const palette = window.ЦветаКода;
       const language = format === 'двоичный' ? '' : format === 'python' ? 'py' : palette.language(file, code);
       const python = palette.pythonFile(language);
+      const keyboard = visual.nextElementSibling;
+      if (keyboard?.classList.contains('клавиатура-python')) keyboard.hidden = !python;
       if (language) field.parentElement.dataset.раскраска = python ? 'python' : '';
       else field.parentElement.removeAttribute('data-раскраска');
       const analysis = python ? analyze(code, parser, check) : null;
@@ -391,6 +393,19 @@
       sync();
     }
     function inspect(index, moveFocus) {
+      const keyboard = window.КлавиатураPython;
+      const sign = keyboard?.tokenAt(field.value, index, sourceAnalysis);
+      const entry = sign && keyboard.find(sign);
+      if (entry) {
+        keyboard.showCard(card, entry, () => {
+          card.hidden = true;
+          if (editor) editor.focus();
+          else field.focus();
+        }, sign);
+        if (moveFocus) card.querySelector('button').focus();
+        card.scrollIntoView({ block: 'nearest' });
+        return;
+      }
       const error = snapshot.diagnostics.find(item => item.from <= index && index < item.to)
         || snapshot.diagnostics.find(item => item.to === index);
       const word = field.dataset.формат === 'двоичный' ? undefined : termAt(field.value, index, sourceAnalysis);

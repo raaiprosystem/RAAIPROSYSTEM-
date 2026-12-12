@@ -228,8 +228,18 @@
 
   const visibleFile = new WeakMap();
   const termCards = new WeakMap();
+  const lastSourcePoint = new WeakMap();
+  function sourceOffset(reader, node, offset) {
+    const row = (node?.nodeType === Node.ELEMENT_NODE ? node : node?.parentElement)?.closest('[data-offset]');
+    if (!row || !reader.contains(row)) return;
+    const prefix = document.createRange();
+    prefix.setStart(row, 0);
+    prefix.setEnd(node, offset);
+    return Number(row.dataset.offset) + prefix.toString().length;
+  }
   function showSource(reader, file, current) {
     if (visibleFile.get(reader) !== file) {
+      lastSourcePoint.delete(reader);
       const output = document.createDocumentFragment();
       const palette = window.ЦветаКода;
       const code = file.lines.join('\n');
@@ -284,11 +294,22 @@
     const node = position?.offsetNode ?? range?.startContainer;
     const offset = position?.offset ?? range?.startOffset;
     if (!node || !row.contains(node)) return;
-    const prefix = document.createRange();
-    prefix.setStart(row, 0);
-    prefix.setEnd(node, offset);
-    const term = window.ЦветаКода.termAt(file.sourceText, Number(row.dataset.offset) + prefix.toString().length, file.pythonAnalysis);
-    if (!term) return;
+    let index = sourceOffset(reader, node, offset);
+    if (index === undefined) return;
+    lastSourcePoint.set(reader, index);
+    if (node.nodeType === Node.TEXT_NODE && offset > 0) {
+      const previous = document.createRange();
+      previous.setStart(node, offset - 1);
+      previous.setEnd(node, offset);
+      const rect = previous.getBoundingClientRect();
+      if (event.clientX >= rect.left && event.clientX < rect.right
+          && event.clientY >= rect.top && event.clientY < rect.bottom) index--;
+    }
+    const keyboard = window.КлавиатураPython;
+    const sign = keyboard?.tokenAt(file.sourceText, index, file.pythonAnalysis);
+    const entry = sign && keyboard.find(sign);
+    const term = !entry && window.ЦветаКода.termAt(file.sourceText, index, file.pythonAnalysis);
+    if (!entry && !term) return;
 
     let card = termCards.get(reader);
     if (!card) {
@@ -297,7 +318,8 @@
       reader.parentElement.before(card);
       termCards.set(reader, card);
     }
-    window.КарточкаТермина(term.text, window.СловарьДляКода(term.text), card, window.ПроизнестиСловоКода, {
+    if (entry) keyboard.showCard(card, entry, () => { card.hidden = true; }, sign);
+    else window.КарточкаТермина(term.text, window.СловарьДляКода(term.text), card, window.ПроизнестиСловоКода, {
       role: term.role,
       озвучить: true,
       закрыть: () => { card.hidden = true; },
@@ -354,6 +376,74 @@
 
   const sourceName = panel.querySelector('[data-lesson-filename]');
   const codePanel = source.closest('.код-урока');
+  const keyboard = window.КлавиатураPython;
+  const practice = codePanel.querySelector('[data-python-practice]');
+  const practiceCode = practice.querySelector('[data-practice-code]');
+  const practiceColors = practice.querySelector('[data-practice-colors]');
+  const practiceTitle = practice.querySelector('[data-practice-title]');
+  const practiceBack = practice.querySelector('[data-practice-back]');
+  const sourceViewport = source.parentElement;
+  const sourceActions = codePanel.querySelector('.действия-файла');
+  const drafts = new WeakMap();
+  let practiceFile;
+  let practiceEditor;
+  let checkPractice;
+  let practiceTimer;
+  function labelPractice() {
+    practiceTitle.textContent = keyboard.local(keyboard.labels.practice);
+    practiceBack.textContent = keyboard.local(keyboard.labels.back);
+    practiceCode.setAttribute('aria-label', keyboard.local(keyboard.labels.source));
+  }
+  labelPractice();
+  document.addEventListener('raai:locale', labelPractice);
+  function closePractice() {
+    if (!practiceFile) return;
+    clearTimeout(practiceTimer);
+    drafts.set(practiceFile, {
+      text: practiceCode.value, from: practiceCode.selectionStart, to: practiceCode.selectionEnd,
+    });
+    practiceFile = undefined;
+    practice.hidden = true;
+    sourceViewport.hidden = sourceActions.hidden = false;
+  }
+  practiceBack.onclick = () => { closePractice(); sourceViewport.focus(); };
+  practiceCode.addEventListener('input', () => {
+    clearTimeout(practiceTimer);
+    if (practiceFile) practiceTimer = setTimeout(() => checkPractice?.(), 100);
+  });
+  const practiceKeyboard = keyboard.mount(practice, key => {
+    const file = visibleFile.get(source);
+    if (!file?.pythonAnalysis) return;
+    if (!practiceFile) {
+      const selection = document.getSelection();
+      const range = selection?.rangeCount ? selection.getRangeAt(0) : undefined;
+      const point = lastSourcePoint.get(source) ?? file.sourceText.length;
+      const draft = drafts.get(file) || {
+        text: file.sourceText,
+        from: sourceOffset(source, range?.startContainer, range?.startOffset) ?? point,
+        to: sourceOffset(source, range?.endContainer, range?.endOffset) ?? point,
+      };
+      practiceFile = file;
+      practiceCode.value = draft.text;
+      practiceCode.setSelectionRange(draft.from, draft.to);
+      practiceCode.dataset.формат = 'python';
+      practiceCode.dataset.файл = file.name;
+      practice.hidden = false;
+      sourceViewport.hidden = sourceActions.hidden = true;
+      const termCard = termCards.get(source);
+      if (termCard) termCard.hidden = true;
+      if (!checkPractice) {
+        practiceEditor = window.РедакторPython.mount(practiceCode, practiceColors, window.записи || (() => []));
+        checkPractice = window.УстановитьПроверкуPython({
+          field: practiceCode, overlay: practiceColors, panel: practice,
+          dictionary: window.СловарьДляКода, speak: window.ПроизнестиСловоКода,
+          sync() {}, editor: practiceEditor,
+        });
+      }
+      checkPractice();
+    }
+    keyboard.insert(practiceCode, practiceEditor, key);
+  });
   const expand = panel.querySelector('[data-lesson-expand]');
   const expandedCode = document.createElement('dialog');
   expandedCode.className = 'полный-код-урока';
@@ -474,7 +564,9 @@
     sourceName.textContent = file.name;
     studyWhole.hidden = !file.range;
     if (visibleFile.get(source) !== file) selectedLines.reset();
+    if (practiceFile !== file) closePractice();
     showSource(source, file, step.line);
+    practiceKeyboard.hidden = !file.pythonAnalysis;
     showDiagnostics(file);
     const stepLabel = step.label || step.title;
     title.replaceChildren((stepIndex + 1) + ' / ' + file.steps.length + ' · ', stepLabel);

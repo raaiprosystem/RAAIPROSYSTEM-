@@ -134,6 +134,11 @@
 <label>Файл <select data-files></select></label>
 <div class="имя-файла"><span data-lesson-filename data-оригинал></span><button type="button" class="разворот" data-lesson-expand aria-label="Развернуть код урока" aria-pressed="false" title="Развернуть код урока">⛶</button></div>
 <p data-язык-исходника role="status" hidden></p><pre tabindex="0" aria-label="Исходный код"><code class="строки-исходника"></code></pre>
+<section class="практика-python" data-python-practice hidden>
+<div class="имя-файла"><strong data-practice-title data-оригинал></strong><button type="button" data-practice-back data-оригинал></button></div>
+<div class="слои-исходника"><pre data-practice-colors aria-hidden="true"></pre><textarea data-practice-code spellcheck="false"></textarea></div>
+<div class="проверка-исходника"><p data-python-status aria-live="polite"></p><div data-python-errors></div><div class="панель карточка-проверки-python" data-python-word hidden></div></div>
+</section>
 <div class="действия-файла">
 <button type="button" data-lesson-edit-selection hidden>Выделенное в редактор</button>
 <button type="button" data-lesson-focus-selection hidden>Разобрать выделенное</button>
@@ -179,8 +184,9 @@
 <li><details class="образец-цвета цвет-ошибки"><summary>Ошибка синтаксиса</summary><p>Python не может прочитать эту часть кода. Нажмите на подчёркнутое место, чтобы увидеть причину и доступное исправление.</p></details></li>
 <li><details class="образец-цвета цвет-опечатки"><summary>Возможная опечатка</summary><p>Редактор нашёл похожее имя. Сравните его с тем, которое вы объявили в коде.</p></details></li>
 </ul></template>
-<script src="codemirror/bundle.js?v=51"></script>
-<script src="проверка-python.js?v=51"></script>
+<script src="codemirror/bundle.js?v=55"></script>
+<script src="клавиатура-python.js"></script>
+<script src="проверка-python.js?v=55"></script>
 <script>
 const уроки=[
 ['Переменная','лимит'+' = '+'2','Какое имя придумал разработчик?',['лимит','=','оба'],0,'лимит — свободное имя. Знак = присваивает значение.','присваивание',['Создаётся имя лимит.','Ему присваивается число 2.']],
@@ -518,6 +524,7 @@ const панельПодокон = document.querySelector('.подокна');
 const разворот = $('развернуть-исходник');
 const редактор = window.РедакторPython?.mount(полеИсходника, цветИсходника, записи);
 const проверитьИсходник = window.УстановитьПроверкуPython?.({field:полеИсходника,overlay:цветИсходника,panel:панельИсходника,dictionary:словарьДляКода,speak:произнестиТермин,sync:прокруткаИсходника,editor:редактор});
+window.КлавиатураPython?.mount(полеИсходника.parentElement, key => window.КлавиатураPython.insert(полеИсходника, редактор, key));
 function прокруткаИсходника() {
   if (редактор) return;
   цветИсходника.scrollTop = полеИсходника.scrollTop;
