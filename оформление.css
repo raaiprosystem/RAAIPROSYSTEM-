@@ -123,7 +123,8 @@ button:active:not(:disabled), .разделы a:active { transform: translateY(3
   border: 1px solid var(--контур);
   border-radius: 12px;
 }
-[data-english-topics] .группа-чтения h3, .источники-чтения summary { cursor: pointer; font-weight: 700; }
+[data-english-topics] .группа-чтения h3 { font-weight: 700; }
+.источники-чтения summary { cursor: pointer; font-weight: 700; }
 [data-english-topics] ul { display: grid; gap: .4rem; margin: .6rem 0 0; padding: 0; list-style: none; }
 [data-english-topics] li {
   display: grid;
