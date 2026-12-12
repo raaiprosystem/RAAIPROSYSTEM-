@@ -45,6 +45,16 @@
     <button type="button" id="показать-локальные-файлы" aria-controls="локальные-файлы-редактора" aria-expanded="true">Мои файлы</button>
   </div>
   <div id="локальные-файлы-редактора">
+  <details>
+    <summary>Синхронизация файлов</summary>
+    <form id="подключить-файлы">
+      <label>Личный код Мозгуши <input name="code" type="password" maxlength="128" autocomplete="off"></label>
+      <button type="submit">Подключить это устройство</button>
+      <button type="button" id="отключить-синхронизацию-файлов">Отключить синхронизацию</button>
+    </form>
+    <p>Один личный код на ПК и телефоне. Подключение добавит в профиль файлы с этого устройства.</p>
+    <p id="синхронизация-файлов" role="status"></p>
+  </details>
   <button type="button" id="вернуться-в-черновик" hidden>Код без проекта</button>
   <p id="пустой-проводник">Загрузите файлы или ZIP, чтобы увидеть папки и файлы.</p>
   <p id="состояние-файла-редактора" role="status" hidden></p>

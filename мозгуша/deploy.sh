@@ -148,6 +148,11 @@ server {
     ssl_certificate_key /etc/letsencrypt/live/$domain/privkey.pem;
     client_max_body_size 128k;
     location ~ ^/(health|history|analyze)\$ { proxy_pass http://127.0.0.1:$port; }
+    location = /projects {
+        client_max_body_size 100m;
+        proxy_read_timeout 60s;
+        proxy_pass http://127.0.0.1:$port;
+    }
     location / { return 404; }
 }
 EOF

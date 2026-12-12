@@ -1,4 +1,5 @@
 import './vendor/shoelace-tree.js';
+import { base as mozgushaBase, storageKey as mozgushaInviteKey } from "./мозгуша/клиент.js";
 import { база, состояние, черновикГотов } from './хранение.js';
 
 const byId = id => document.getElementById(id);
@@ -275,7 +276,10 @@ async function openSpace(id, path) {
 }
 
 function addSpace(space) {
+  fileRevisions.delete(space.id);
+  fileChanges.set(space.id, (fileChanges.get(space.id) ?? 0) + 1);
   spaces.set(space.id, space);
+  scheduleFileSync();
 
 }
 
@@ -331,7 +335,7 @@ async function importFiles(files) {
   const selected = paths.find(path => records.get(path).format === 'python') ||
     paths.find(path => records.get(path).format === 'текст') || paths[0];
   const name = files.length > 1 ? files[0].name + ' +' + (files.length - 1) : files[0].name.replace(/\.zip$/i, '') || files[0].name;
-  const space = { id: crypto.randomUUID(), name, paths, folders: [...folders], selected };
+  const space = { id: crypto.randomUUID(), name, paths, folders: [...folders], selected, syncOwner: syncProfile?.owner };
   await storage('readwrite', store => {
     store.put(space, spaceKey(space.id));
     for (const [path, record] of records) store.put(record, fileKey(space.id, path));
@@ -390,7 +394,7 @@ async function openReadCopy(id, name, path, text, blob, activate = true) {
   await storage('readwrite', store => {
     const request = store.get(spaceKey(id));
     request.onsuccess = () => {
-      space = request.result || { id, name, paths: [], folders: [] };
+      space = request.result || { id, name, paths: [], folders: [], syncOwner: syncProfile?.owner };
       if (activate || !space.selected) space.selected = path;
       if (!space.paths.includes(path)) {
         space.paths.push(path);
@@ -448,7 +452,206 @@ field.addEventListener('input', () => {
   const file = opened;
   file.snapshot = состояние();
   const key = fileKey(id, file.path);
-  storage('readwrite', store => store.put(file, key)).catch(reportFailure);
+  storage('readwrite', store => store.put(file, key)).then(() => {
+    fileRevisions.delete(id);
+    fileChanges.set(id, (fileChanges.get(id) ?? 0) + 1);
+    scheduleFileSync();
+  }).catch(reportFailure);
+});
+const syncForm = byId("подключить-файлы");
+const syncStatus = byId("синхронизация-файлов");
+const syncCode = syncForm.elements.code;
+const fileRevisions = new Map();
+const fileChanges = new Map();
+let syncProfile;
+let syncBusy = false;
+let syncAgain = false;
+let syncTimer;
+const fileSyncLimit = 100 * 1024 * 1024;
+const fileSyncSession = "школа-кода:синхронизация-файлов";
+
+async function digestText(text) {
+  const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(text));
+  return Array.from(new Uint8Array(digest), byte => byte.toString(16).padStart(2, "0")).join("");
+}
+function encodeFile(blob) {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(reader.result.split(",", 2)[1]);
+    reader.onerror = () => reject(reader.error);
+    reader.readAsDataURL(blob);
+  });
+}
+async function projectRequest(profile, id, body) {
+  const address = new URL("/projects", mozgushaBase);
+  if (id) address.searchParams.set("id", id);
+  const headers = { Authorization: "Bearer " + profile.code };
+  if (body) headers["Content-Type"] = "application/json";
+  const response = await fetch(address, { method: body ? "POST" : "GET", headers, body,
+    cache: "no-store", signal: AbortSignal.timeout(60000) });
+  if (!response.ok) throw new Error(String(response.status));
+  return response.json();
+}
+async function projectSnapshot(space) {
+  const range = IDBKeyRange.bound(fileKey(space.id, ""), ["файл-пространства", space.id, []]);
+  const records = await storage("readonly", store => store.getAll(range));
+  let bytes = 0;
+  const files = [];
+  for (const { blob, ...record } of records) {
+    bytes += blob.size;
+    if (bytes > 70 * 1024 * 1024) throw new Error("413");
+    const { snapshot, path, format } = record;
+    files.push({ path, format, snapshot, type: blob.type, bytes: await encodeFile(blob) });
+  }
+  return { name: space.name, paths: files.map(file => file.path), folders: space.folders || [], files };
+}
+async function receiveProject(profile, id, space) {
+  const { project, revision } = await projectRequest(profile, id);
+  const target = space?.id ?? "cloud:" + profile.owner + ":" + id;
+  const records = [];
+  for (const { bytes, type, path, format, snapshot } of project.files) {
+    const raw = Uint8Array.from(atob(bytes), char => char.charCodeAt(0));
+    const record = await makeFile(path, new Blob([raw], { type }));
+    record.format = format;
+    record.snapshot = snapshot;
+    records.push(record);
+  }
+  if (space && space.id === active?.id) return false;
+  const linked = { id: target, name: project.name, paths: project.paths, folders: project.folders,
+    selected: space?.selected ?? project.paths[0], syncOwner: profile.owner, cloudId: id, syncRevision: revision };
+  await storage("readwrite", store => {
+    for (const record of records) store.put(record, fileKey(target, record.path));
+    store.put(linked, spaceKey(target));
+  });
+  addSpace(linked);
+  fileRevisions.set(target, revision);
+  return true;
+}
+async function linkProject(space, syncOwner, cloudId, syncRevision) {
+  const link = { syncOwner, cloudId, syncRevision };
+  await storage("readwrite", store => {
+    const request = store.get(spaceKey(space.id));
+    request.onsuccess = () => {
+      if (request.result) store.put({ ...request.result, ...link }, spaceKey(space.id));
+    };
+  });
+  Object.assign(spaces.get(space.id) ?? space, link);
+}
+async function syncProjects(profile) {
+  await ready;
+  const { projects } = await projectRequest(profile);
+  let failure;
+  let pending = false;
+  for (const space of [...spaces.values()]) {
+    if (space.syncOwner !== profile.owner && (space.syncOwner || !profile.includeExisting)) continue;
+    try {
+      const id = space.cloudId || await digestText(space.id);
+      const remote = projects[id];
+      let revision = fileRevisions.get(space.id);
+      if (revision && revision === remote && space.syncOwner) {
+        delete projects[id];
+        continue;
+      }
+      const generation = fileChanges.get(space.id);
+      const project = await projectSnapshot(space);
+      revision = await digestText(JSON.stringify(project));
+      if (generation === fileChanges.get(space.id)) fileRevisions.set(space.id, revision);
+      if (remote && remote !== revision && revision === space.syncRevision) {
+        if (!await receiveProject(profile, id, space)) pending = true;
+      } else if (remote !== revision) {
+        const body = JSON.stringify({ base: space.syncRevision ?? null, revision, project });
+        if (new Blob([body]).size > fileSyncLimit) throw new Error("413");
+        const saved = await projectRequest(profile, id, body);
+        await linkProject(space, profile.owner, saved.id, saved.revision);
+        if (saved.id !== id && remote) {
+          delete projects[saved.id];
+          await receiveProject(profile, id);
+        }
+      } else if (space.syncRevision !== revision || !space.syncOwner) {
+        await linkProject(space, profile.owner, id, revision);
+      }
+      delete projects[id];
+    } catch (error) {
+      failure ??= error;
+      if (error.message === "401") throw error;
+    }
+  }
+  for (const id of Object.keys(projects)) {
+    await receiveProject(profile, id);
+  }
+  renderTree();
+  if (failure) throw failure;
+  return pending;
+}
+function scheduleFileSync(delay = 1500) {
+  if (!syncProfile) return;
+  if (syncBusy) {
+    syncAgain = true;
+    return;
+  }
+  clearTimeout(syncTimer);
+  syncTimer = setTimeout(runFileSync, delay);
+}
+async function runFileSync() {
+  if (syncBusy || !syncProfile) return;
+  const profile = syncProfile;
+  syncBusy = true;
+  byId("отключить-синхронизацию-файлов").disabled = true;
+  syncStatus.textContent = localize("Синхронизация…");
+  try {
+    const pending = await syncProjects(profile);
+    profile.includeExisting = false;
+    sessionStorage.setItem(fileSyncSession, profile.code);
+    syncStatus.textContent = localize(pending
+      ? "На другом устройстве есть изменения. Закройте открытый файл для обновления."
+      : "Файлы синхронизированы.");
+  } catch (error) {
+    if (error.message === "401") {
+      syncProfile = undefined;
+      sessionStorage.removeItem(fileSyncSession);
+      syncStatus.textContent = localize("Проверьте код приглашения.");
+    } else {
+      syncStatus.textContent = localize(["413", "507"].includes(error.message)
+        ? "Часть файлов осталась на устройстве: превышен лимит хранилища."
+        : "Синхронизация недоступна. Локальные файлы сохранены.");
+    }
+  } finally {
+    syncBusy = false;
+    byId("отключить-синхронизацию-файлов").disabled = false;
+    const delay = syncAgain ? 1500 : 45000;
+    syncAgain = false;
+    if (syncProfile && !document.hidden) scheduleFileSync(delay);
+  }
+}
+syncForm.addEventListener("submit", async event => {
+  event.preventDefault();
+  if (syncBusy) return;
+  const code = syncCode.value.trim() || sessionStorage.getItem(mozgushaInviteKey);
+  if (!code) {
+    syncStatus.textContent = localize("Введите свой код приглашения.");
+    syncCode.focus();
+    return;
+  }
+  syncProfile = { code, owner: await digestText(code), includeExisting: true };
+  await runFileSync();
+  if (syncProfile) syncCode.value = "";
+});
+byId("отключить-синхронизацию-файлов").addEventListener("click", () => {
+  syncProfile = undefined;
+  clearTimeout(syncTimer);
+  sessionStorage.removeItem(fileSyncSession);
+  syncStatus.textContent = localize("Синхронизация отключена.");
+});
+const savedFileCode = sessionStorage.getItem(fileSyncSession);
+if (savedFileCode) {
+  digestText(savedFileCode).then(owner => {
+    if (!syncProfile) syncProfile = { code: savedFileCode, owner, includeExisting: false };
+    scheduleFileSync(0);
+  });
+}
+window.addEventListener("online", () => scheduleFileSync(0));
+document.addEventListener("visibilitychange", () => {
+  if (!document.hidden) scheduleFileSync(0);
 });
 async function downloadCopy(blob, path) {
   const name = path.split('/').pop();

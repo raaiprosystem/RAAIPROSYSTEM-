@@ -4,6 +4,7 @@ import argparse
 import hashlib
 import json
 import os
+import re
 import secrets
 import sqlite3
 import subprocess
@@ -52,6 +53,10 @@ def init_database(path):
             created TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP, result TEXT NOT NULL
         )""")
         db.execute("CREATE INDEX IF NOT EXISTS history_user ON history (user_id, id)")
+        db.execute("""CREATE TABLE IF NOT EXISTS projects (
+            user_id INTEGER NOT NULL REFERENCES users(id), id TEXT NOT NULL,
+            revision TEXT NOT NULL, payload BLOB NOT NULL, PRIMARY KEY(user_id, id)
+        )""")
 
 
 def analyze(source, checks):
@@ -118,10 +123,70 @@ class Handler(BaseHTTPRequestHandler):
         ).fetchone()
         return row[0] if row else None
 
+    def projects(self, request, write=False):
+        project_id = parse_qs(request.query).get("id", [""])[0]
+        if project_id and (len(project_id) > 160 or not all(
+            char.isascii() and (char.isalnum() or char in "-_") for char in project_id
+        )):
+            return self.reply(400)
+        with closing(sqlite3.connect(self.server.database)) as db, db:
+            user = self.user_id(db)
+            if user is None:
+                return self.reply(401)
+            if not write:
+                if not project_id:
+                    rows = db.execute("SELECT id, revision FROM projects WHERE user_id = ?", (user,))
+                    return self.reply(200, {"projects": dict(rows)})
+                row = db.execute("SELECT payload FROM projects WHERE user_id = ? AND id = ?",
+                                 (user, project_id)).fetchone()
+                return self.reply(200, json.loads(row[0])) if row else self.reply(404)
+            if self.headers.get("Content-Type", "").split(";", 1)[0] != "application/json":
+                return self.reply(415)
+            try:
+                size = int(self.headers["Content-Length"] or 0)
+            except ValueError:
+                return self.reply(400)
+            if not project_id or size < 1 or size > 100 * 1024 * 1024:
+                return self.reply(413)
+            try:
+                raw = self.rfile.read(size)
+                payload = json.loads(raw)
+                revision = payload["revision"]
+                base = payload["base"]
+                project = payload["project"]
+                if not isinstance(revision, str) or not re.fullmatch(r"[a-f0-9]{64}", revision):
+                    return self.reply(400)
+                if not isinstance(project, dict) or not isinstance(project.get("files"), list):
+                    return self.reply(400)
+            except (ValueError, KeyError, TypeError, RecursionError):
+                return self.reply(400)
+            db.execute("BEGIN IMMEDIATE")
+            current = db.execute("SELECT revision FROM projects WHERE user_id = ? AND id = ?",
+                                 (user, project_id)).fetchone()
+            if current and current[0] == revision:
+                return self.reply(200, {"id": project_id, "revision": revision})
+            if current and current[0] != base:
+                project_id = "conflict-" + hashlib.sha256((project_id + revision).encode()).hexdigest()
+                conflict = db.execute("SELECT 1 FROM projects WHERE user_id = ? AND id = ?",
+                                      (user, project_id)).fetchone()
+                if conflict:
+                    return self.reply(200, {"id": project_id, "revision": revision})
+            stored = db.execute("SELECT SUM(length(payload)) FROM projects WHERE user_id = ? AND id <> ?",
+                                (user, project_id)).fetchone()[0] or 0
+            if stored + size > 512 * 1024 * 1024:
+                return self.reply(507)
+            db.execute("""INSERT INTO projects(user_id, id, revision, payload) VALUES(?, ?, ?, ?)
+                          ON CONFLICT(user_id, id) DO UPDATE SET revision=excluded.revision, payload=excluded.payload""",
+                       (user, project_id, revision, raw))
+            db.commit()
+            self.reply(200, {"id": project_id, "revision": revision})
+
     def do_GET(self):
         request = urlsplit(self.path)
         if request.path == "/health":
             return self.reply(200, {"status": "ok"})
+        if request.path == "/projects":
+            return self.projects(request)
         if request.path != "/history":
             return self.reply(404)
         try:
@@ -143,7 +208,10 @@ class Handler(BaseHTTPRequestHandler):
         ]})
 
     def do_POST(self):
-        if urlsplit(self.path).path != "/analyze":
+        request = urlsplit(self.path)
+        if request.path == "/projects":
+            return self.projects(request, write=True)
+        if request.path != "/analyze":
             return self.reply(404)
         if self.headers.get("Content-Type", "").split(";", 1)[0] != "application/json":
             return self.reply(415)

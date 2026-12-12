@@ -1,5 +1,5 @@
-const base = 'https://raaiprosystem-mozgusha.duckdns.org:28443';
-const storageKey = 'школа-кода:мозгуша:приглашение';
+export const base = 'https://raaiprosystem-mozgusha.duckdns.org:28443';
+export const storageKey = 'школа-кода:мозгуша:приглашение';
 let importedSource;
 
 export function setImportedSource(readSource) {
