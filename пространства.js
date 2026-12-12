@@ -1,6 +1,6 @@
 import './vendor/shoelace-tree.js';
 import { base as mozgushaBase, storageKey as mozgushaInviteKey } from "./мозгуша/клиент.js";
-import { база, состояние, черновикГотов } from './хранение.js';
+import { база, состояние, черновикГотов, получитьЧерновик } from './хранение.js';
 
 const byId = id => document.getElementById(id);
 const input = byId('файл-редактора');
@@ -20,7 +20,6 @@ const actions = byId('выбранный-локальный-файл');
 const chosenPath = byId('путь-локального-файла');
 const edit = byId('открыть-локальный-файл');
 const study = byId('разобрать-локальный-файл');
-const activeKey = 'школа-кода:пространство';
 const spaceKey = id => ['пространство', id];
 const fileKey = (id, path) => ['файл-пространства', id, path];
 const spaces = new Map();
@@ -94,7 +93,7 @@ function makeItem(name) {
 function renderTree() {
   tree.replaceChildren();
   byId('пустой-проводник').hidden = spaces.size > 0;
-  byId('вернуться-в-черновик').hidden = !active;
+  byId('вернуться-в-черновик').hidden = !active && !получитьЧерновик();
   for (const space of spaces.values()) {
     const root = makeItem(space.name);
     root.dataset.тип = 'папка';
@@ -230,7 +229,6 @@ function show(next, file) {
   const previousFile = active?.id + '/' + opened?.path;
   active = next;
   opened = file;
-  try { localStorage.setItem(activeKey, active?.id || ''); } catch {}
   loading = true;
   try {
     const snapshot = active
@@ -352,13 +350,7 @@ const ready = (async () => {
   await черновикГотов;
   const keys = IDBKeyRange.bound(['пространство'], ['пространство', []]);
   for (const space of await storage('readonly', store => store.getAll(keys))) addSpace(space);
-  let id;
-  try { id = localStorage.getItem(activeKey); } catch {}
-  if (spaces.has(id)) {
-    await openSpace(id);
-  } else {
-    renderTree();
-  }
+  renderTree();
 })();
 ready.catch(reportFailure);
 
@@ -427,6 +419,7 @@ githubButton.addEventListener('click', () => showSource(true));
 localButton.addEventListener('click', () => showSource(false));
 upload.addEventListener('click', () => input.click());
 byId('вернуться-в-черновик').addEventListener('click', async () => {
+  if (!active) draft = получитьЧерновик() || draft;
   await openSpace('');
   panel.close();
 });

@@ -24,18 +24,13 @@ function настройка(ключ, значение) {
 }
 
 function показатьРаздел() {
-  const запрошенный = ссылки.find(ссылка => ссылка.hash === location.hash)?.dataset.раздел;
-  const сохранённый = настройка('raai-раздел-v1');
-  const раздел = ссылки.find(ссылка => ссылка.dataset.раздел === запрошенный)
-    || ссылки.find(ссылка => ссылка.dataset.раздел === сохранённый)
-    || ссылки[0];
+  const раздел = ссылки.find(ссылка => ссылка.hash === location.hash) || ссылки[0];
   for (const ссылка of ссылки) {
     const активна = ссылка === раздел;
     document.getElementById(ссылка.dataset.раздел).hidden = !активна;
     if (активна) ссылка.setAttribute('aria-current', 'page');
     else ссылка.removeAttribute('aria-current');
   }
-  настройка('raai-раздел-v1', раздел.dataset.раздел);
   if (раздел.dataset.раздел !== 'словарь') возврат.hidden = true;
 }
 
