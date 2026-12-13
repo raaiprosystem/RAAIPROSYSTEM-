@@ -356,7 +356,7 @@
       const python = palette.pythonFile(language);
       const keyboard = visual.nextElementSibling;
       if (keyboard?.classList.contains('клавиатура-python')) keyboard.hidden = !python;
-      if (language) field.parentElement.dataset.раскраска = python ? 'python' : '';
+      if (language) field.parentElement.dataset.раскраска = language;
       else field.parentElement.removeAttribute('data-раскраска');
       const analysis = python ? analyze(code, parser, check) : null;
       sourceAnalysis = analysis;

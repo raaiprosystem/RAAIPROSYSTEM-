@@ -1,3 +1,4 @@
+import { getStyleTags, tags } from '@lezer/highlight';
 import { parser as javascriptParser } from '@lezer/javascript';
 import { parser as jsonParser } from '@lezer/json';
 import { EditorState, StateEffect, StateField, Transaction } from '@codemirror/state';
@@ -120,7 +121,12 @@ function fileColors(name, code, extension = languageOf(name, code)) {
     const role = extension === 'json'
       ? (ref.name === 'PropertyName' ? 'own' : '')
       : identifierColor(ref.node);
-    const classes = role || (syntaxNodes.has(ref.name) ? 'py' : '');
+    const style = getStyleTags(ref.node);
+    const isSyntax = !ref.node.firstChild && style?.tags.some(tag => tag.set.includes(tags.punctuation)
+      || tag.set.includes(tags.operator) || tag.set.includes(tags.keyword)
+      || tag.set.includes(tags.literal));
+    const isComment = style?.tags.some(tag => tag.set.includes(tags.comment));
+    const classes = role || (isComment ? 'python-текст' : syntaxNodes.has(ref.name) || isSyntax ? 'py' : '');
     if (classes) {
       tokens.push({ from: ref.from, to: ref.to, classes });
       return false;

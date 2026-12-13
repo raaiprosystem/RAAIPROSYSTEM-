@@ -249,7 +249,7 @@
       const language = palette.language(file.name, code);
       if (palette.pythonFile(language)) file.pythonAnalysis ??= window.РазобратьPython(code);
       const ranges = palette.sourceRanges(file.name, code, language, file.pythonAnalysis).sort((a, b) => a.from - b.from);
-      if (language) reader.dataset.раскраска = palette.pythonFile(language) ? 'python' : '';
+      if (language) reader.dataset.раскраска = language;
       else reader.removeAttribute('data-раскраска');
       const status = (card || reader.parentElement).previousElementSibling;
       if (status?.hasAttribute('data-язык-исходника')) {

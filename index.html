@@ -112,7 +112,8 @@
 </div>
 </section>
 </dialog>
-<div class="экран" id="редактор"><section id="переводчик" class="панель"><div hidden><select id="целевой"><option value="ru">RU</option><option value="en">EN</option><option value="zh">中文</option></select></div><div class="кодовая-панель" id="панель-исходника"><div class="имя-файла"><span id="имя-файла-редактора" data-оригинал>main.py</span><button type="button" id="сохранить-копию-редактора">Сохранить копию</button><button type="button" id="закрыть-файл-редактора" hidden>Закрыть файл</button><button type="button" id="разобрать-файл-редактора" hidden>Разобрать в уроке</button><button type="button" class="разворот" id="развернуть-исходник" aria-label="Развернуть редактор" aria-pressed="false" title="Развернуть редактор">⛶</button></div><div class="слои-исходника"><pre id="цвет-исходника" aria-hidden="true"></pre><textarea id="вводкода" spellcheck="false" aria-label="Исходный код"></textarea></div><div class="проверка-исходника">
+<div class="экран" id="редактор"><section id="переводчик" class="панель"><div hidden><select id="целевой"><option value="ru">RU</option><option value="en">EN</option><option value="zh">中文</option></select></div><div class="кодовая-панель" id="панель-исходника"><div class="имя-файла"><span id="имя-файла-редактора" data-оригинал>main.py</span><button type="button" id="сохранить-копию-редактора">Сохранить копию</button><button type="button" id="проводник-редактора" hidden>Открыть в проводнике</button><button type="button" id="закрыть-файл-редактора" hidden>Закрыть файл</button><button type="button" id="разобрать-файл-редактора" hidden>Разобрать в уроке</button><button type="button" class="разворот" id="развернуть-исходник" aria-label="Развернуть редактор" aria-pressed="false" title="Развернуть редактор">⛶</button></div><div class="слои-исходника"><pre id="цвет-исходника" aria-hidden="true"></pre><textarea id="вводкода" spellcheck="false" aria-label="Исходный код"></textarea></div><div class="проверка-исходника">
+<p id="состояние-проводника" role="status" hidden></p>
 <p data-python-status aria-live="polite"></p>
 <div data-python-errors></div>
 <div class="панель карточка-проверки-python" data-python-word hidden></div>
@@ -177,16 +178,16 @@
 <script type="module" src="./карта-проекта.js"></script>
 <script defer src="уроки-из-файлов.js"></script>
 <script defer src="файлы-github.js"></script><section class="панель"><small id="номер"></small><h2 id="тема"></h2><pre id="код" tabindex="-1"></pre><p id="вопрос"></p><div id="варианты"></div><p id="ответ" aria-live="polite"></p><button class="primary" id="далее">Следующий урок</button><button id="озвучить">Произнести термин</button></section><section class="панель"><h2>Пошаговое чтение</h2><p id="шаг"></p><button id="следующая">Следующая строка / действие</button></section></div></main><template id="шаблон-цветов-кода"><ul class="цвета-кода">
-<li><details class="образец-цвета цвет-python"><summary>Операторы, ключевые слова и встроенные имена Python</summary><p>Python задаёт эти слова и знаки. Например, <code>if</code> проверяет условие, <code>&gt;=</code> сравнивает значения, а <code>print()</code> выводит текст.</p></details></li>
+<li><details class="образец-цвета цвет-python"><summary>Операторы, ключевые слова и встроенные имена Python</summary><p>Скобки, кавычки и другие знаки синтаксиса тоже голубые в поддерживаемых языках. Например, <code>if</code> проверяет условие, <code>&gt;=</code> сравнивает значения, а <code>print()</code> выводит текст.</p></details></li>
 <li><details class="образец-цвета цвет-функции"><summary>Имена функций</summary><p>Функция объединяет команды под именем. Например, <code>def greet():</code> объявляет функцию, а <code>greet()</code> вызывает её.</p></details></li>
 <li><details class="образец-цвета цвет-переменной"><summary>Переменные и параметры автора</summary><p>Автор сам выбирает эти имена. В <code>limit = 2</code> имя <code>limit</code> хранит число 2. В <code>def greet(name):</code> параметр <code>name</code> получает значение при вызове.</p></details></li>
 <li><details class="образец-цвета цвет-импорта"><summary>Импорты библиотек</summary><p>Импорт даёт доступ к коду из другого модуля. После <code>import math</code> можно вызвать <code>math.sqrt(9)</code>.</p></details></li>
 <li><details class="образец-цвета цвет-ошибки"><summary>Ошибка синтаксиса</summary><p>Python не может прочитать эту часть кода. Нажмите на подчёркнутое место, чтобы увидеть причину и доступное исправление.</p></details></li>
 <li><details class="образец-цвета цвет-опечатки"><summary>Возможная опечатка</summary><p>Редактор нашёл похожее имя. Сравните его с тем, которое вы объявили в коде.</p></details></li>
 </ul></template>
-<script src="codemirror/bundle.js?v=55"></script>
+<script src="codemirror/bundle.js?v=58"></script>
 <script src="клавиатура-python.js"></script>
-<script src="проверка-python.js?v=55"></script>
+<script src="проверка-python.js?v=58"></script>
 <script src="запуск-python.js"></script>
 <script>
 const уроки=[

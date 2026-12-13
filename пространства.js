@@ -6,6 +6,8 @@ const byId = id => document.getElementById(id);
 const input = byId('файл-редактора');
 const field = byId('вводкода');
 const saveCopy = byId('сохранить-копию-редактора');
+const systemFiles = byId('проводник-редактора');
+const systemFilesStatus = byId('состояние-проводника');
 const closeFile = byId('закрыть-файл-редактора');
 const studyOpened = byId('разобрать-файл-редактора');
 const panel = byId('пространства-редактора');
@@ -248,6 +250,8 @@ function show(next, file) {
     if (previousFile !== active?.id + '/' + opened?.path) {
       window.dispatchEvent(new Event('raaiprosystem:файл-редактора'));
     }
+    systemFiles.hidden = !opened;
+    systemFilesStatus.hidden = true;
     closeFile.hidden = !opened;
     studyOpened.hidden = !opened || field.dataset.формат === 'двоичный'
       || !window.ПросмотрКода.canStudy(opened.blob.size);
@@ -646,7 +650,7 @@ window.addEventListener("online", () => scheduleFileSync(0));
 document.addEventListener("visibilitychange", () => {
   if (!document.hidden) scheduleFileSync(0);
 });
-async function downloadCopy(blob, path) {
+async function downloadCopy(blob, path, onDownload) {
   const name = path.split('/').pop();
   if (typeof window.showSaveFilePicker === 'function') {
     let handle;
@@ -677,14 +681,39 @@ async function downloadCopy(blob, path) {
   link.href = url;
   link.download = name;
   link.click();
+  onDownload?.();
   setTimeout(() => URL.revokeObjectURL(url), 30000);
 }
 download.addEventListener('click', () => {
   if (picked) downloadCopy(picked.file.blob, picked.file.path);
 });
-saveCopy.addEventListener('click', () => {
+function editorCopy() {
   const blob = opened?.format === 'двоичный' ? opened.blob : new Blob([field.value], { type: 'text/plain;charset=utf-8' });
-  downloadCopy(blob, opened?.path || byId('имя-файла-редактора').textContent || 'main.py');
+  const path = opened?.path || byId('имя-файла-редактора').textContent || 'main.py';
+  return { blob, path };
+}
+saveCopy.addEventListener('click', () => {
+  const { blob, path } = editorCopy();
+  downloadCopy(blob, path);
+});
+systemFiles.addEventListener('click', async () => {
+  if (!opened) return;
+  const { blob, path } = editorCopy();
+  const file = new File([blob], path.split('/').pop(), { type: opened.blob.type || blob.type });
+  const share = { files: [file] };
+  systemFilesStatus.hidden = true;
+  if (typeof window.showSaveFilePicker !== 'function' && typeof navigator.share === 'function' && navigator.canShare?.(share)) {
+    try {
+      await navigator.share(share);
+      return;
+    } catch (error) {
+      if (error.name === 'AbortError') return;
+    }
+  }
+  await downloadCopy(blob, path, () => {
+    systemFilesStatus.textContent = localize('Откройте скачанную копию в «Загрузках» браузера.');
+    systemFilesStatus.hidden = false;
+  });
 });
 studyOpened.addEventListener('click', async () => {
   if (!active || !opened) return;
