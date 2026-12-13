@@ -52,10 +52,12 @@
     let job;
     let report;
     let explanationVersion = 0;
+    let explanationRequest;
     stop.hidden = explain.hidden = true;
 
     function clear() {
       explanationVersion++;
+      explanationRequest?.abort();
       report = undefined;
       output.replaceChildren();
       help.replaceChildren();
@@ -155,10 +157,13 @@
     async function explainResult() {
       if (!report) return;
       const version = ++explanationVersion;
+      explanationRequest?.abort();
+      const request = new AbortController();
+      explanationRequest = request;
       help.textContent = 'Мозгуша разбирает запуск…';
       try {
-        const { explainExecution } = await import('./мозгуша/клиент.js?v=56');
-        if (version === explanationVersion) explainExecution(report, help);
+        const { explainExecution } = await import('./мозгуша/клиент.js?v=57');
+        if (version === explanationVersion) explainExecution(report, help, request.signal);
       } catch {
         if (version === explanationVersion) help.textContent = 'Мозгуша пока недоступна.';
       }

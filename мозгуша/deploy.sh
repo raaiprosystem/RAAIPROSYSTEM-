@@ -11,6 +11,122 @@ unit=/etc/systemd/system/mozgusha.service
 source_root="$1"
 release_ip=${2:-}
 
+setup_ollama_runtime() (
+    revision=$1
+    stage=installed-service
+    tmp=$(mktemp -d)
+    changed=0
+    applied=0
+    drop_dir=/etc/systemd/system/mozgusha.service.d
+    drop=$drop_dir/ollama-runtime.conf
+    cleanup() {
+        rc=$?
+        if [ "$changed" -eq 1 ] && [ "$applied" -eq 0 ]; then
+            sudo -n install -m 644 "$tmp/server.old" "$app/server.py" || :
+            sudo -n install -m 644 "$tmp/site.old" "$site" || :
+            if [ -f "$tmp/drop.old" ]; then
+                sudo -n install -m 644 "$tmp/drop.old" "$drop" || :
+            else
+                sudo -n rm -f "$drop" || :
+            fi
+            sudo -n systemctl daemon-reload || :
+            sudo -n systemctl restart mozgusha.service || :
+            sudo -n systemctl reload nginx || :
+        fi
+        rm -rf -- "$tmp"
+        if [ "$rc" -ne 0 ]; then printf 'FAIL %s\n' "$stage"; fi
+    }
+    trap cleanup EXIT
+    sudo -n true
+    systemctl is-active --quiet mozgusha.service
+    systemctl is-active --quiet nginx
+    sudo -n test -f "$site"
+    test -f "$app/server.py"
+
+    stage=ollama-local-api
+    curl -fsS --noproxy '*' --max-time 8 http://127.0.0.1:11434/api/tags >"$tmp/models.json"
+    stage=ollama-model-resources
+    model=$(python3 - "$tmp/models.json" <<'PY'
+import json
+import shutil
+import sys
+from pathlib import Path
+
+gib = 1024 ** 3
+available = int(next(line.split()[1] for line in Path("/proc/meminfo").read_text().splitlines()
+                     if line.startswith("MemAvailable:"))) * 1024
+with open(sys.argv[1]) as manifest:
+    installed = {item["name"]: item["size"] for item in json.load(manifest)["models"]}
+preferred = ("qwen2.5-coder:7b", "qwen2.5-coder:3b", "qwen2.5-coder:latest", "qwen3:8b", "qwen3:4b",
+             "qwen2.5:7b", "qwen2.5:3b", "qwen2.5-coder:1.5b")
+for model in preferred:
+    if model in installed and available >= installed[model] + 1.5 * gib:
+        print(model)
+        break
+else:
+    disk = shutil.disk_usage("/usr/share").free
+    if available >= 7 * gib and disk >= 8 * gib:
+        print("pull:qwen2.5-coder:7b")
+    elif available >= 3.8 * gib and disk >= 5 * gib:
+        print("pull:qwen2.5-coder:3b")
+PY
+)
+    test -n "$model"
+    case "$model" in
+      pull:*)
+        stage=ollama-model-download
+        model=${model#pull:}
+        OLLAMA_HOST=127.0.0.1:11434 timeout 225 ollama pull "$model" >"$tmp/pull.log" 2>&1
+        ;;
+    esac
+
+    stage=release
+    raw="https://raw.githubusercontent.com/raaiprosystem/RAAIPROSYSTEM-/$revision/%D0%BC%D0%BE%D0%B7%D0%B3%D1%83%D1%88%D0%B0"
+    curl -fsS --max-time 25 "$raw/server.py" -o "$tmp/server.py"
+    sudo -n cat "$app/server.py" >"$tmp/server.old"
+    sudo -n cat "$site" >"$tmp/site.old"
+    if sudo -n test -f "$drop"; then sudo -n cat "$drop" >"$tmp/drop.old"; fi
+    awk -v upstream="http://127.0.0.1:$port" '
+      /^[[:space:]]*location = \/explain-runtime \{/ { present = 1 }
+      { lines[NR] = $0 }
+      END {
+        count = 0
+        for (i = 1; i <= NR; i++) {
+          if (!present && lines[i] ~ /^[[:space:]]*location \/ \{ return 404; \}/) {
+            print "    location = /explain-runtime {"
+            print "        proxy_read_timeout 70s;"
+            print "        proxy_pass " upstream ";"
+            print "    }"
+            count++
+          }
+          print lines[i]
+        }
+        if (!present && count != 1) exit 1
+      }' "$tmp/site.old" >"$tmp/site.new"
+    printf '[Service]\nEnvironment=MOZGUSHA_OLLAMA_MODEL=%s\n' "$model" >"$tmp/drop.new"
+
+    stage=activate
+    changed=1
+    sudo -n install -m 644 "$tmp/server.py" "$app/server.py"
+    sudo -n install -m 644 "$tmp/site.new" "$site"
+    sudo -n install -d -m 755 "$drop_dir"
+    sudo -n install -m 644 "$tmp/drop.new" "$drop"
+    sudo -n systemctl daemon-reload
+    sudo -n systemctl restart mozgusha.service
+    sudo -n systemctl reload nginx
+
+    stage=health
+    health=$(curl --noproxy '*' -fsS --retry 4 --retry-delay 1 --max-time 12 \
+        --resolve "$domain:$https_port:127.0.0.1" "https://$domain:$https_port/health")
+    case "$health" in *'"runtime_explanations": true'*) ;; *) exit 1;; esac
+    applied=1
+    printf 'OK %s\n' "$model"
+)
+if [ "$source_root" = --ollama-runtime ]; then
+    setup_ollama_runtime "$release_ip"
+    exit
+fi
+
 stage=setup
 tmp=$(mktemp -d)
 issued=0
@@ -148,6 +264,10 @@ server {
     ssl_certificate_key /etc/letsencrypt/live/$domain/privkey.pem;
     client_max_body_size 128k;
     location ~ ^/(health|history|analyze)\$ { proxy_pass http://127.0.0.1:$port; }
+    location = /explain-runtime {
+        proxy_read_timeout 70s;
+        proxy_pass http://127.0.0.1:$port;
+    }
     location = /projects {
         client_max_body_size 100m;
         proxy_read_timeout 60s;

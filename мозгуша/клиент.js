@@ -186,7 +186,7 @@ export function mountMozgusha(host) {
   }), button('Моя история', () => request('/history')), walkthrough, status, result);
 }
 
-export function explainExecution(report, target) {
+export function explainExecution(report, target, signal) {
   const hints = {
     SyntaxError: 'Проверьте двоеточие, кавычки и парность скобок в указанной строке и строке выше.',
     IndentationError: 'После строки с двоеточием строки внутри блока обычно сдвигают на четыре пробела относительно заголовка блока.',
@@ -235,4 +235,109 @@ export function explainExecution(report, target) {
     if (walkthrough.open && !content.hasChildNodes()) explainSource(report.source, content);
   });
   target.append(walkthrough);
+  if (['success', 'error', 'timeout'].includes(report.state) && report.source.trim()) {
+    addModelExplanation(report, target, signal);
+  }
 }
+
+function runtimeContext(report) {
+  const clip = (value, limit, tail = false) => {
+    const chars = Array.from(value);
+    return (tail ? chars.slice(-limit) : chars.slice(0, limit)).join('');
+  };
+  const lines = report.source.split(/\r?\n/);
+  const line = Number(report.line) || 0;
+  let start = 0;
+  let source = report.source;
+  if (source.length > 7200 && line) {
+    start = Math.min(line - 1, lines.length - 1);
+    source = clip(lines[start], 5000);
+    for (let previous = start - 1; previous >= 0; previous--) {
+      if (lines[previous].length + source.length + 1 > 5800) break;
+      source = lines[previous] + '\n' + source;
+      start = previous;
+    }
+    const after = lines.slice(line, line + 40).join('\n');
+    if (after) source += '\n' + clip(after, 7200 - source.length - 1);
+  }
+  return {
+    source: clip(source, 7200), first_line: start + 1, line, state: report.state,
+    stdout: clip(report.stdout, 700), stderr: clip(report.stderr, 400, true),
+    error: clip(report.error, 1100, true), language: window.ЯзыкШколы?.current() || 'ru',
+  };
+}
+
+function addModelExplanation(report, target, signal) {
+  const panel = document.createElement('section');
+  const status = document.createElement('p');
+  status.setAttribute('role', 'status');
+  const answer = document.createElement('div');
+  const form = document.createElement('form');
+  const invite = document.createElement('input');
+  invite.type = 'password';
+  invite.autocomplete = 'off';
+  invite.required = true;
+  invite.maxLength = 153;
+  invite.placeholder = 'Код приглашения';
+  invite.setAttribute('aria-label', 'Код приглашения Мозгуши');
+  const submit = document.createElement('button');
+  submit.type = 'submit';
+  submit.textContent = 'Получить пояснение модели';
+  form.append(invite, submit);
+  form.onsubmit = event => {
+    event.preventDefault();
+    const code = invite.value.trim();
+    if (code) ask(code);
+  };
+  panel.append(status, answer, form);
+  target.append(panel);
+  let saved;
+  try { saved = sessionStorage.getItem(storageKey); } catch {}
+  if (saved) ask(saved);
+  else status.textContent = 'Введите код приглашения для пояснения модели.';
+
+  async function ask(code) {
+    if (signal?.aborted || submit.disabled) return;
+    form.hidden = true;
+    submit.disabled = true;
+    status.textContent = 'Мозгуша готовит пояснение модели…';
+    try {
+      const response = await fetch(base + '/explain-runtime', {
+        method: 'POST',
+        headers: { Authorization: 'Bearer ' + code, 'Content-Type': 'application/json' },
+        body: JSON.stringify(runtimeContext(report)),
+        signal, cache: 'no-store',
+      });
+      if (signal?.aborted) return;
+      if (response.status === 401) {
+        try { sessionStorage.removeItem(storageKey); } catch {}
+        status.textContent = 'Проверьте код приглашения.';
+        form.hidden = false;
+        return;
+      }
+      if (!response.ok) {
+        status.textContent = response.status === 429
+          ? 'Мозгуша занята. Попробуйте чуть позже.'
+          : 'Пояснение модели пока недоступно.';
+        return;
+      }
+      const { explanation } = await response.json();
+      if (signal?.aborted) return;
+      const title = document.createElement('h3');
+      title.textContent = 'Пояснение модели';
+      const text = document.createElement('p');
+      text.dataset.оригинал = '';
+      text.style.whiteSpace = 'pre-wrap';
+      text.textContent = explanation;
+      answer.replaceChildren(title, text);
+      try { sessionStorage.setItem(storageKey, code); } catch {}
+      invite.value = '';
+      status.textContent = '';
+    } catch (error) {
+      if (error.name !== 'AbortError') status.textContent = 'Пояснение модели пока недоступно.';
+    } finally {
+      submit.disabled = false;
+    }
+  }
+}
+
