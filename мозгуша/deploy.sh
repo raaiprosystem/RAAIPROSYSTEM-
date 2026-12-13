@@ -119,6 +119,7 @@ PY
     health=$(curl --noproxy '*' -fsS --retry 4 --retry-delay 1 --max-time 12 \
         --resolve "$domain:$https_port:127.0.0.1" "https://$domain:$https_port/health")
     case "$health" in *'"runtime_explanations": true'*) ;; *) exit 1;; esac
+    case "$health" in *'"lesson_explanations": true'*) ;; *) exit 1;; esac
     applied=1
     printf 'OK %s\n' "$model"
 )

@@ -142,6 +142,10 @@ window.ЦветаКода = {
   canDetectFromContents,
   supported: (name, code) => Boolean(languageOf(name, code)),
   ranges: fileColors,
+  lessonTree(name, code, language = languageOf(name, code)) {
+    const parser = pythonFile(language) ? pythonLanguage.parser : jsParsers.get(language);
+    return parser?.parse(code);
+  },
 };
 
 const setColors = StateEffect.define();

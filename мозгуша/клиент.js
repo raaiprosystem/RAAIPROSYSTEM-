@@ -4,6 +4,7 @@ let importedSource;
 
 export function setImportedSource(readSource) {
   importedSource = readSource;
+  document.dispatchEvent(new Event('raai:lesson-context'));
 }
 
 function button(label, action) {
@@ -103,7 +104,7 @@ export function mountMozgusha(host) {
   const result = document.createElement('div');
   const walkthrough = document.createElement('section');
 
-  async function request(route, payload) {
+  async function request(route, payload, contextLabel) {
     const code = invite.value.trim() || sessionStorage.getItem(storageKey);
     if (!code) {
       status.textContent = 'Введите свой код приглашения.';
@@ -141,6 +142,16 @@ export function mountMozgusha(host) {
       if (controller.signal.aborted) return;
       sessionStorage.setItem(storageKey, code);
       invite.value = '';
+      if (payload?.mode === 'lesson') {
+        status.textContent = '';
+        const scope = document.createElement('strong');
+        scope.textContent = contextLabel;
+        const answer = document.createElement('p');
+        answer.style.whiteSpace = 'pre-wrap';
+        answer.textContent = data.explanation;
+        result.append(scope, answer);
+        return;
+      }
       status.textContent = payload ? 'Разбор сохранён в Вашей истории.' : '';
       if (payload) {
         showDiagnostics(result, data.diagnostics);
@@ -161,15 +172,63 @@ export function mountMozgusha(host) {
     }
   }
 
+  const prompt = document.createElement('form');
+  const promptContext = document.createElement('p');
+  const promptLabel = document.createElement('label');
+  promptLabel.textContent = 'Вопрос о коде';
+  const promptInput = document.createElement('input');
+  promptInput.type = 'text';
+  promptInput.maxLength = 400;
+  promptInput.placeholder = 'Например, что возвращает эта функция?';
+  promptLabel.append(promptInput);
+  const ask = document.createElement('button');
+  ask.type = 'submit';
+  ask.textContent = 'Спросить Мозгушу';
+  const contextLine = context => {
+    const language = context.codeLanguage === 'python' ? 'Python'
+      : /^(ts|tsx|mts|cts)$/.test(context.codeLanguage) ? 'TypeScript'
+      : /^(js|jsx|mjs|cjs)$/.test(context.codeLanguage) ? 'JavaScript'
+      : context.codeLanguage === 'json' ? 'JSON' : 'текст';
+    return context.name + ' · ' + language + (context.partial ? ' · фрагмент со строки ' + context.firstLine : ' · весь файл')
+      + (context.column ? ', позиция ' + context.column : '') + (context.clipped ? ' · первые 7200 символов' : '');
+  };
+  const refreshContext = () => {
+    const context = importedSource?.();
+    prompt.hidden = !context;
+    if (context) promptContext.textContent = contextLine(context);
+  };
+  function askAbout(context, question) {
+    walkthrough.replaceChildren();
+    void request('/explain-runtime', {
+      mode: 'lesson', source: context.source, first_line: context.firstLine, column: context.column || 1,
+      code_language: context.codeLanguage, question,
+      language: window.ЯзыкШколы?.current() || 'ru',
+    }, contextLine(context));
+  }
+  prompt.addEventListener('submit', event => {
+    event.preventDefault();
+    const context = importedSource?.();
+    const question = promptInput.value.trim();
+    if (context?.source.trim() && question) askAbout(context, question);
+  });
+  prompt.append(promptContext, promptLabel, ask);
+  document.addEventListener('raai:lesson-context', refreshContext);
+  window.addEventListener('hashchange', refreshContext);
+  refreshContext();
+
   host.append(invite, button('Разобрать код', () => {
     const learning = !document.getElementById('обучение').hidden;
     const fileSource = learning ? importedSource?.() : undefined;
-    if (fileSource === null || (!learning && ['текст', 'двоичный'].includes(document.getElementById('вводкода').dataset.формат))) {
+    if (fileSource && fileSource.codeLanguage !== 'python') {
+      askAbout(fileSource, 'Объясните, что делает этот фрагмент. Покажите основные действия и их результат.');
+      return;
+    }
+    if (!learning && ['текст', 'двоичный'].includes(document.getElementById('вводкода').dataset.формат)) {
       status.textContent = 'Для разбора выберите файл Python.';
       return;
     }
     const source = learning
-      ? fileSource ?? document.getElementById('код').textContent
+      ? fileSource?.source ?? document.getElementById('код').textContent
       : document.getElementById('вводкода').value;
     currentRequest?.abort();
     walkthrough.replaceChildren();
@@ -183,7 +242,7 @@ export function mountMozgusha(host) {
     let saved = '';
     try { saved = sessionStorage.getItem(storageKey); } catch {}
     if (invite.value.trim() || saved) request('/analyze', { source });
-  }), button('Моя история', () => request('/history')), walkthrough, status, result);
+  }), button('Моя история', () => request('/history')), prompt, walkthrough, status, result);
 }
 
 export function explainExecution(report, target, signal) {

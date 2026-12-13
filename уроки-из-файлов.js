@@ -15,6 +15,9 @@
   const feedback = panel.querySelector('[data-feedback]');
   const previous = panel.querySelector('[data-previous]');
   const next = panel.querySelector('[data-next]');
+  const dependencies = panel.querySelector('[data-lesson-dependencies]');
+  const finish = panel.querySelector('[data-lesson-finish]');
+  const completion = panel.querySelector('[data-lesson-complete]');
   const ignored = /(^|\/)(?:\.git|__MACOSX|node_modules|\.venv|__pycache__|dist|build)(?:\/|$)/;
   const maxFile = 512 * 1024;
   const maxTotal = 6 * 1024 * 1024;
@@ -29,12 +32,26 @@
   let fileIndex = 0;
   let stepIndex = 0;
   let loadId = 0;
+  function lessonContext() {
+    const file = project[fileIndex];
+    if (!file || document.getElementById('обучение').hidden) return;
+    const selected = selectedLines.get() || file.range;
+    const step = file.steps[stepIndex];
+    const whole = file.sourceText ??= file.lines.join('\n');
+    const useStep = !selected && whole.length > 7200 && step.from !== undefined;
+    const fragment = selected?.exact || selected?.text || (useStep ? whole.slice(step.from, step.to) : whole);
+    return {
+      name: file.name,
+      codeLanguage: isPython(file) ? 'python' : file.language || 'text',
+      source: fragment.slice(0, 7200),
+      firstLine: selected?.first ?? (useStep ? step.line + 1 : 1),
+      column: selected?.column ?? (useStep ? step.column : undefined),
+      partial: Boolean(selected || useStep || fragment.length > 7200),
+      clipped: fragment.length > 7200,
+    };
+  }
   import('./мозгуша/клиент.js').then(({ setImportedSource }) => {
-    setImportedSource(() => {
-      const file = project[fileIndex];
-      if (!file) return undefined;
-      return isPython(file) ? file.lines.join('\n') : null;
-    });
+    setImportedSource(lessonContext);
   }).catch(() => {});
 
   const concept = {
@@ -49,50 +66,147 @@
     call: ['Вызов', 'Скобки содержат аргументы вызова. Найдите объявление по имени и сопоставьте аргументы с его параметрами.', 'Что передаётся при вызове?', ['Аргументы', 'Имена всех модулей проекта', 'Комментарии']],
     value: ['Присваивание', 'Выражение справа вычисляется, и результат связывается с именем слева. Проследите, где это имя читается дальше.', 'С какой стороны находится присваиваемое выражение?', ['Справа', 'Слева', 'Оно всегда на следующей строке']],
   };
-  const names = '[\\p{L}_$][\\p{L}\\p{M}\\p{N}_$]*';
-  const patterns = [
-    ['entry', /^if\s+__name__\s*==\s*['"]__main__['"]\s*:/u],
-    ['import', /^(?:import\b|from\s+[\w.]+\s+import\b|(?:const|let|var)\b.+\brequire\s*\()/u],
-    ['class', new RegExp('^(?:(?:export|default|abstract)\\s+)*class\\s+(' + names + ')', 'u')],
-    ['function', new RegExp('^(?:(?:export|default|async|declare)\\s+)*(?:def|function\\s*\\*?)\\s*(' + names + ')\\s*(?:<[^>]*>\\s*)?\\(', 'u')],
-    ['function', new RegExp('^(?:export\\s+)?(?:const|let|var)\\s+(' + names + ')(?:\\s*:[^=]+)?\\s*=\\s*(?:async\\s+)?(?:\\([^)]*\\)|' + names + ')\\s*(?::[^=]+)?\\s*=>', 'u')],
-    ['export', /^(?:export\b|module\.exports\b|exports\.)/u],
-    ['condition', /^(?:if|elif|else\s+if|switch)\b/u],
-    ['loop', /^(?:for|while)\b/u],
-    ['result', /^return(?:\s|;|$)/u],
-    ['value', new RegExp('^(?:(?:const|let|var)\\s+)?(' + names + ')(?:\\s*:[^=]+)?\\s*=(?!=|>)', 'u')],
-    ['call', new RegExp('^(?:await\\s+)?(' + names + '(?:\\.' + names + ')*)\\s*\\(', 'u')],
-  ];
+  const astKinds = {
+    ImportStatement: 'import', ImportDeclaration: 'import', DynamicImport: 'import',
+    ExportDeclaration: 'export', ClassDefinition: 'class', ClassDeclaration: 'class',
+    FunctionDefinition: 'function', FunctionDeclaration: 'function', MethodDeclaration: 'function',
+    IfStatement: 'condition', SwitchStatement: 'condition',
+    ForStatement: 'loop', WhileStatement: 'loop', DoStatement: 'loop',
+    ReturnStatement: 'result', AssignStatement: 'value', VariableDeclaration: 'value',
+    AssignmentExpression: 'value', CallExpression: 'call',
+  };
   const priority = ['entry', 'import', 'export', 'class', 'function', 'condition', 'loop', 'result', 'call', 'value'];
 
-  function redactComments(line, state, python) {
-    let snippet = '';
-    for (let i = 0; i < line.length; i++) {
-      const current = line[i];
-      if (state.quote) {
-        if (current === '\\' && state.quote !== '*/') { snippet += line.slice(i, i + 2); i++; continue; }
-        if (line.startsWith(state.quote, i)) {
-          i += state.quote.length - 1;
-          state.quote = '';
-          snippet += current;
+  function syntaxSteps(name, code, lines, language, included) {
+    const tree = window.ЦветаКода.lessonTree(name, code, language);
+    if (!tree) return { steps: [], dependencies: [] };
+    const offsets = [0];
+    for (const line of lines) offsets.push(offsets.at(-1) + line.length + 1);
+    const lineOf = position => {
+      let start = 0, end = lines.length;
+      while (end - start > 1) {
+        const middle = Math.floor((start + end) / 2);
+        if (offsets[middle] <= position) start = middle;
+        else end = middle;
+      }
+      return start;
+    };
+    const excerpt = (node, limit = 100) => {
+      if (!node) return '';
+      return code.slice(node.from, Math.min(node.to, node.from + limit)).replace(/\s+/g, ' ').trim()
+        + (node.to - node.from > limit ? '…' : '');
+    };
+    const labelOf = node => excerpt(node?.getChild('VariableName') ?? node?.getChild('VariableDefinition') ?? node?.getChild('PropertyDefinition') ?? node?.getChild('PropertyName'));
+    const functionTypes = new Set(['FunctionExpression', 'ArrowFunction', 'FunctionDeclaration', 'FunctionDefinition', 'MethodDeclaration']);
+    const unparen = node => {
+      while (node?.name === 'ParenthesizedExpression') node = node.firstChild?.nextSibling;
+      return node;
+    };
+    const calls = new Map();
+    const counts = new Map();
+    const steps = [];
+    tree.iterate({ enter(ref) {
+      const node = ref.node;
+      let kind = astKinds[node.name];
+      if (!kind) return;
+      const line = lineOf(node.from);
+      const column = node.from - offsets[line] + 1;
+      const printed = excerpt(node, 170);
+      let symbol = labelOf(node);
+      let declared = kind === 'function' ? node : null;
+      let target, actions, result, summary, modules = [];
+      let immediatelyCalled = false;
+      if (kind === 'value') {
+        const initializer = node.getChild('CallExpression');
+        const candidate = unparen(initializer?.firstChild);
+        if (candidate && functionTypes.has(candidate.name)) {
+          kind = 'function';
+          declared = candidate;
+          immediatelyCalled = true;
         } else {
-          snippet += state.quote === '*/' ? ' ' : current;
+          declared = node.getChild('ArrowFunction') ?? node.getChild('FunctionExpression');
+          if (declared) kind = 'function';
         }
-        continue;
+        if (/^(?:module\.exports\b|exports\.)/.test(printed)) kind = 'export';
       }
-      if (python && current === '#' || !python && line.startsWith('//', i)) break;
-      if (!python && line.startsWith('/*', i)) { state.quote = '*/'; i++; snippet += ' '; continue; }
-      if (python && (line.startsWith("'''", i) || line.startsWith('"""', i))) {
-        state.quote = line.slice(i, i + 3);
-        snippet += state.quote;
-        i += 2;
-        continue;
+      if (kind === 'condition' && /^if\s+__name__\s*==\s*['"]__main__['"]/.test(printed)) kind = 'entry';
+      if (kind === 'call') {
+        symbol = excerpt(node.firstChild);
+        if (symbol === 'require' || symbol === 'import') kind = 'import';
       }
-      if (current === "'" || current === '"' || !python && current === '\x60') state.quote = current;
-      snippet += current;
-    }
-    if (state.quote === "'" || state.quote === '"') state.quote = '';
-    return snippet.trim();
+      if (kind === 'import') {
+        if (node.name === 'ImportStatement') {
+          const pythonImport = code.slice(node.from, node.to);
+          const from = pythonImport.match(/^from\s+([\p{L}\p{N}_.]+)/u);
+          modules = from ? [from[1]] : pythonImport.replace(/^import\s+/, '').split(',').map(part => part.trim().match(/^[\p{L}\p{N}_.]+/u)?.[0]).filter(Boolean);
+        } else {
+          const literal = node.getChild('String') ?? node.getChild('ArgList')?.getChild('String');
+          if (literal) modules = [code.slice(literal.from + 1, literal.to - 1)];
+        }
+        for (const module of modules) {
+          if (!calls.has(module)) calls.set(module, { module, printed, line });
+        }
+        if (modules.length) summary = 'Подключает «' + modules.join('», «') + '».';
+      }
+      if (!included(line) || (counts.get(kind) || 0) >= 18) return;
+      if (declared) {
+        const params = declared.getChild('ParamList');
+        const inputs = params ? (params.firstChild?.nextSibling?.name === ')' ? '' : excerpt(params)) : declared.name === 'ArrowFunction' ? excerpt(declared.getChild('VariableDefinition')) : '';
+        const body = declared.getChild('Body') ?? declared.getChild('Block');
+        const actual = [];
+        const returns = [];
+        if (body) body.cursor().iterate(child => {
+          if (functionTypes.has(child.name) || child.name === 'ClassDefinition' || child.name === 'ClassDeclaration') return false;
+          if (child.name === 'ReturnStatement' && returns.length < 3) {
+            returns.push(excerpt(child.node.firstChild?.nextSibling) || 'без значения');
+          } else if (['CallExpression', 'IfStatement', 'ForStatement', 'WhileStatement'].includes(child.name) && actual.length < 3) {
+            const item = excerpt(child.name === 'CallExpression' ? child.node.firstChild : child.node, 65);
+            if (item && !actual.includes(item)) actual.push(item);
+          }
+          if (actual.length >= 3 && returns.length >= 3) return false;
+        });
+        if (!body && declared.name === 'ArrowFunction') {
+          const expression = declared.getChild('Arrow')?.nextSibling;
+          if (expression) returns.push(excerpt(expression));
+        }
+        actions = actual.length ? 'В теле встречаются: ' + actual.join(' · ') + '.' : '';
+        result = returns.length ? 'Возвращает: ' + returns.join(' / ') + '.'
+          : 'Явного возврата в этой функции нет.';
+        summary = immediatelyCalled
+          ? 'Функция вызывается сразу. Её результат записывается в ' + (symbol || 'переменную') + '.'
+          : 'Объявляет функцию' + (symbol ? ' ' + symbol : '') + '.';
+        summary += ' Параметры: ' + (inputs || 'нет') + '.';
+      } else if (kind === 'condition' || kind === 'entry') {
+        const test = node.getChild('ParenthesizedExpression') ?? node.firstChild?.nextSibling;
+        if (test) summary = 'Проверяет «' + excerpt(test) + '». ' + concept[kind][1];
+      } else if (kind === 'loop') {
+        const header = node.getChild('ForSpec') ?? node.getChild('ParenthesizedExpression');
+        const body = node.getChild('Body') ?? node.getChild('Block');
+        const end = body?.from ?? Math.min(node.to, node.from + 80);
+        summary = 'Начало цикла: «' + (excerpt(header) || code.slice(node.from, Math.min(end, node.from + 80)).trim()) + '». ' + concept.loop[1];
+      } else if (kind === 'result') {
+        result = 'Передаёт вызывающему коду: ' + (excerpt(node.firstChild?.nextSibling) || 'пустой результат') + '.';
+      } else if (kind === 'call') {
+        target = excerpt(node.getChild('ArgList'));
+        summary = (symbol ? 'Вызывает ' + symbol + '.' : 'Выполняет вызов.') + (target ? ' Аргументы: ' + target + '.' : '');
+      }
+      counts.set(kind, (counts.get(kind) || 0) + 1);
+      const [label, explanation, question, answers] = concept[kind];
+      const returnQuestion = declared && !immediatelyCalled && result.startsWith('Возвращает:');
+      const returnExpression = returnQuestion ? result.slice('Возвращает: '.length, -1) : '';
+      const moduleQuestion = kind === 'import' && modules.length;
+      steps.push({ kind, label, title: label + (symbol ? ' · ' + symbol : ''), line, column, from: node.from, to: node.to,
+        explanation, summary, actions, result, name: symbol, printed, modules,
+        question: immediatelyCalled ? 'Откуда берётся значение ' + (symbol || 'переменной') + '?' : returnQuestion ? 'Что отдаёт функция ' + (symbol || 'в этом фрагменте') + '?'
+          : moduleQuestion ? 'Что подключает этот фрагмент?' : question,
+        answers: immediatelyCalled ? ['Из результата вызова функции', 'Из списка импортов', 'Из комментария']
+          : returnQuestion ? [returnExpression, 'Все входные параметры', 'Текст заголовка функции']
+          : moduleQuestion ? [modules.join(', '), 'Результат функции', 'Условие цикла'] : answers,
+        immediatelyCalled });
+    } });
+    steps.sort((a, b) => Number(Boolean(b.immediatelyCalled && b.line === 0)) - Number(Boolean(a.immediatelyCalled && a.line === 0))
+      || priority.indexOf(a.kind) - priority.indexOf(b.kind) || a.from - b.from);
+    return { steps, dependencies: Array.from(calls.values()) };
   }
 
   function buildFile(name, text, range) {
@@ -101,7 +215,7 @@
     const steps = [];
     const palette = window.ЦветаКода;
     const language = palette.language(name, text);
-    const python = palette.pythonFile(language);
+    let dependencies = [];
     if (language === 'json') {
       let data;
       try { data = JSON.parse(text); } catch { data = null; }
@@ -124,31 +238,16 @@
         }
       }
     } else if (language) {
-      const state = { quote: '' };
-      const counts = new Map();
-      for (const [line, raw] of lines.entries()) {
-        const insideLiteral = state.quote && state.quote !== '*/';
-        const snippet = redactComments(raw, state, python);
-        if (!included(line) || insideLiteral || !snippet) continue;
-        const candidate = patterns.find(([, pattern]) => pattern.test(snippet));
-        if (!candidate) continue;
-        let [kind, pattern] = candidate;
-        const match = snippet.match(pattern);
-        if (kind === 'call' && !python && /\)\s*(?::[^{}]+)?\s*\{\s*$/.test(snippet)) kind = 'function';
-        const used = counts.get(kind) || 0;
-        if (used >= 18) continue;
-        counts.set(kind, used + 1);
-        const [label, explanation, question, answers] = concept[kind];
-        steps.push({ kind, label, title: label + (match[1] ? ' · ' + match[1] : ''), line, explanation, question, answers, name: match[1], snippet });
-      }
-      steps.sort((a, b) => priority.indexOf(a.kind) - priority.indexOf(b.kind) || a.line - b.line);
+      const parsed = syntaxSteps(name, lines.join('\n'), lines, language, included);
+      steps.push(...parsed.steps);
+      dependencies = parsed.dependencies;
     }
     if (!steps.length) {
       steps.push(range
         ? { title: 'Выделенный код', line: range.first - 1, explanation: 'В выделенных строках нет отдельного шага разбора. Можно расширить выделение до целой конструкции.' }
         : { title: 'Чтение файла', line: 0, explanation: 'Разбор не распознал здесь знакомых конструкций. Вы можете выделить нужные строки в исходном коде.' });
     }
-    return { name, lines, steps, language };
+    return { name, lines, steps, language, dependencies };
   }
 
   function findModule(current, specifier) {
@@ -178,45 +277,51 @@
   }
 
 
-  function describeFunction(file, step) {
-    const header = file.lines[step.line].trim().slice(0, 180);
-    const signature = document.createElement('code');
-    signature.textContent = header;
-    const explanation = ['Заголовок в файле: ', signature, '. '];
-    if (!isPython(file)) return [...explanation, step.explanation];
-    const indent = line => line.match(/^[\t ]*/)[0].replaceAll('\t', '        ').length;
-    const level = indent(file.lines[step.line]);
-    const body = new Set();
-    for (let i = step.line + 1; i < file.lines.length; i++) {
-      const row = file.lines[i].trim();
-      if (!row || row.startsWith('#')) continue;
-      if (indent(file.lines[i]) <= level) break;
-      body.add(i);
+  function contextLink(context, text) {
+    const link = document.createElement('button');
+    link.type = 'button';
+    link.textContent = text;
+    link.onclick = () => {
+      if (!project.includes(context.target) && githubProject) {
+        Promise.resolve(githubProject.open(context.target.name)).catch(() => {
+          status.textContent = window.ЯзыкШколы.t('Связанный файл недоступен для урока.');
+        });
+        return;
+      }
+      fileIndex = project.indexOf(context.target);
+      stepIndex = context.step ? context.target.steps.indexOf(context.step) : 0;
+      render();
+      revealLine(context.target.steps[stepIndex].line);
+      title.focus();
+    };
+    return link;
+  }
+
+  function showDependencies(file) {
+    if (dependencies.dataset.file === file.name && dependencies.source === file) return;
+    dependencies.dataset.file = file.name;
+    dependencies.source = file;
+    const list = dependencies.querySelector('ul');
+    list.replaceChildren();
+    dependencies.hidden = !file.dependencies?.length;
+    for (const { module, printed, line } of file.dependencies || []) {
+      const row = document.createElement('li');
+      const code = document.createElement('code');
+      code.textContent = printed;
+      row.append(module + ' · строка ' + (line + 1) + '. Подключение: ', code);
+      const target = findModule(file, module);
+      if (target) row.append(' ', contextLink({ target }, 'Открыть ' + target.name));
+      list.append(row);
     }
-    const actions = file.steps.filter(item => body.has(item.line) && ['condition', 'loop', 'result', 'call'].includes(item.kind))
-      .sort((a, b) => a.line - b.line).slice(0, 5);
-    if (actions.length) {
-      explanation.push('Действия в теле по порядку строк: ');
-      actions.forEach((item, index) => {
-        explanation.push(item.label, ' (строка ' + (item.line + 1) + ')', index === actions.length - 1 ? '. ' : ', ');
-      });
-    }
-    return [...explanation, step.explanation];
   }
 
   function contextFor(file, step) {
-    if (step.kind === 'import') {
-      const module = isPython(file)
-        ? step.snippet.match(/^(?:from|import)\s+([\p{L}\p{N}_.]+)/u)?.[1]
-        : step.snippet.match(/(?:\bfrom\s*|\brequire\s*\(\s*|^import\s*)['"]([^'"]+)['"]/u)?.[1];
-      if (module) return { text: ' В этой строке подключается ' + module + '.', target: findModule(file, module) };
-    }
     if (step.kind === 'config' && ['main', 'module'].includes(step.key) && typeof step.value === 'string') {
       const relative = step.value.startsWith('.') ? step.value : './' + step.value;
       return { text: '', target: findModule(file, relative) };
     }
     if (step.kind === 'call' && step.name && !step.name.includes('.')) {
-      const declaration = file.steps.find(item => item.kind === 'function' && item.name === step.name && /^\s*(?:(?:export|default|async)\s+)*(?:def|function|const|let|var)\b/.test(file.lines[item.line]));
+      const declaration = file.steps.find(item => item.kind === 'function' && item.name === step.name);
       if (declaration) return { text: ' В этом файле есть объявление с тем же именем.', target: file, step: declaration };
     }
     return { text: '' };
@@ -350,7 +455,13 @@
       const first = Number(start.dataset.line);
       const last = Number(end.dataset.line) - (end !== start && !prefix.toString() ? 1 : 0);
       const file = visibleFile.get(reader);
-      if (file) set({ first, last, text: file.lines.slice(first - 1, last).join('\n') });
+      if (file) {
+        const from = sourceOffset(reader, range.startContainer, range.startOffset);
+        const to = sourceOffset(reader, range.endContainer, range.endOffset);
+        const exact = from === undefined || to === undefined ? range.toString() : file.sourceText.slice(from, to);
+        const column = from === undefined ? undefined : from - Number(start.dataset.offset) + 1;
+        set({ first, last, text: file.lines.slice(first - 1, last).join('\n'), exact, column });
+      }
     });
     return { get: () => selected, reset() {
       set(undefined);
@@ -488,6 +599,7 @@
   const studyWhole = panel.querySelector('[data-lesson-show-all]');
   const selectedLines = watchSelection(source, selected => {
     editSelection.hidden = studySelection.hidden = !selected;
+    document.dispatchEvent(new Event('raai:lesson-context'));
   });
 
   function selectScope(file, range) {
@@ -585,27 +697,18 @@
     }
     const context = contextFor(file, step);
     const details = step.detail ? ' В файле указано: ' + step.detail + '.' : '';
-    const explanationParts = step.kind === 'function' ? describeFunction(file, step) : [step.explanation];
-    explanation.replaceChildren(...explanationParts, details, context.text);
-    if (context.target) {
-      const link = document.createElement('button');
-      link.type = 'button';
-      link.textContent = context.step ? 'К объявлению · строка ' + (context.step.line + 1) : 'Открыть ' + context.target.name;
-      link.onclick = () => {
-        if (!project.includes(context.target) && githubProject) {
-          Promise.resolve(githubProject.open(context.target.name)).catch(() => {
-            status.textContent = window.ЯзыкШколы.t('Связанный файл недоступен для урока.');
-          });
-          return;
-        }
-        fileIndex = project.indexOf(context.target);
-        stepIndex = context.step ? context.target.steps.indexOf(context.step) : 0;
-        render();
-        revealLine(context.target.steps[stepIndex].line);
-        title.focus();
-      };
-      explanation.append(' ', link);
-    }
+    const excerpt = document.createElement('code');
+    excerpt.setAttribute('data-оригинал', '');
+    excerpt.textContent = step.printed || '';
+    excerpt.style.overflowWrap = 'anywhere';
+    const location = step.column ? 'Строка ' + (step.line + 1) + ', позиция ' + step.column + '. ' : '';
+    const intro = file.lines.length <= 2 && file.lines.some(line => line.length > 600)
+      ? 'Код собран в длинные строки. Шаги ниже идут по отдельным конструкциям внутри них. ' : '';
+    const description = [step.summary || step.explanation, step.actions, step.result].filter(Boolean).join(' ');
+    explanation.replaceChildren(stepIndex === 0 ? intro : '', location, excerpt, ' ', description, details, context.text);
+    if (context.target) explanation.append(' ', contextLink(context, context.step
+      ? 'К объявлению · строка ' + (context.step.line + 1) : 'Открыть ' + context.target.name));
+    showDependencies(file);
     question.textContent = step.question || '';
     choices.replaceChildren();
     feedback.textContent = '';
@@ -615,13 +718,19 @@
       button.type = 'button';
       button.textContent = step.answers[answerIndex];
       button.onclick = () => {
-        if (answerIndex === 0) feedback.replaceChildren('Верно. ', step.explanation);
-        else feedback.textContent = 'Посмотрите на выделенную строку и попробуйте ещё раз.';
+        const reason = step.immediatelyCalled ? step.summary : step.result || step.summary || step.explanation;
+        feedback.textContent = answerIndex === 0
+          ? 'Верно. ' + reason
+          : '«' + step.answers[answerIndex] + '» здесь не подходит. ' + reason + ' Попробуйте ещё раз.';
       };
       choices.append(button);
     }
     previous.disabled = fileIndex === 0 && stepIndex === 0;
-    next.disabled = fileIndex === project.length - 1 && stepIndex === file.steps.length - 1;
+    const last = fileIndex === project.length - 1 && stepIndex === file.steps.length - 1;
+    next.hidden = last;
+    finish.hidden = !last;
+    completion.hidden = true;
+    document.dispatchEvent(new Event('raai:lesson-context'));
   }
 
   function move(direction) {
@@ -728,4 +837,9 @@
   files.onchange = () => { fileIndex = Number(files.value); stepIndex = 0; render(); };
   previous.onclick = () => move(-1);
   next.onclick = () => move(1);
+  finish.onclick = () => {
+    completion.hidden = false;
+    completion.focus();
+    finish.hidden = true;
+  };
 })();

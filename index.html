@@ -148,12 +148,15 @@
 </div>
 <h3 tabindex="-1"></h3>
 <p data-explanation></p>
+<details data-lesson-dependencies hidden><summary>Зависимости файла</summary><ul></ul></details>
 <details data-lesson-diagnostics hidden><summary>Диагностика Python</summary><ul></ul></details>
 <p data-question></p>
 <div data-choices></div>
 <p data-feedback aria-live="polite"></p>
 <button type="button" data-previous>Назад</button>
 <button type="button" class="primary" data-next>Следующий шаг разбора</button>
+<button type="button" class="primary" data-lesson-finish hidden>Завершить разбор</button>
+<p data-lesson-complete tabindex="-1" hidden>Разбор завершён.</p>
 </div>
 <details data-lesson-import open>
 <summary>Выбрать другой файл для урока</summary>
@@ -185,7 +188,7 @@
 <li><details class="образец-цвета цвет-ошибки"><summary>Ошибка синтаксиса</summary><p>Python не может прочитать эту часть кода. Нажмите на подчёркнутое место, чтобы увидеть причину и доступное исправление.</p></details></li>
 <li><details class="образец-цвета цвет-опечатки"><summary>Возможная опечатка</summary><p>Редактор нашёл похожее имя. Сравните его с тем, которое вы объявили в коде.</p></details></li>
 </ul></template>
-<script src="codemirror/bundle.js?v=58"></script>
+<script src="codemirror/bundle.js?v=59"></script>
 <script src="клавиатура-python.js"></script>
 <script src="проверка-python.js?v=58"></script>
 <script src="запуск-python.js"></script>
