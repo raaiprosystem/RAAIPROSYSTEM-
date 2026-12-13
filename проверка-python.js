@@ -77,6 +77,57 @@
   const literalNodes = new Set(['String', 'Number', 'Boolean', 'None', 'Ellipsis']);
   const punctuationNodes = new Set(['(', ')', '[', ']', '{', '}', ':', ',', '.', ';', 'At', '->']);
 
+  const bindingScopes = new Set(['FunctionDefinition', 'ClassDefinition', 'LambdaExpression']);
+
+  function bindPythonName(scope, name, from, type) {
+    const key = name.normalize('NFKC');
+    if (!scope.bindings.has(key)) scope.bindings.set(key, []);
+    scope.bindings.get(key).push({ from, type });
+  }
+
+  function registerPythonImports(node, scope, code) {
+    const keyword = node.getChild('import');
+    if (!keyword) return;
+    const type = node.getChild('from') ? 'import' : 'module';
+    let boundName = null;
+    let alias = false;
+    const finish = () => {
+      if (boundName) {
+        bindPythonName(scope, code.slice(boundName.from, boundName.to), boundName.from, type);
+      }
+      boundName = null;
+      alias = false;
+    };
+    for (let part = keyword.nextSibling; part; part = part.nextSibling) {
+      if (part.name === ',') finish();
+      else if (part.name === 'as') alias = true;
+      else if (part.name === 'VariableName' && (!boundName || alias)) {
+        boundName = part;
+        alias = false;
+      }
+    }
+    finish();
+  }
+
+  function pythonBinding(scope, name, from) {
+    const key = name.normalize('NFKC');
+    for (let current = scope; current; current = current.parent) {
+      const entries = current.bindings.get(key);
+      if (!entries) continue;
+      for (let index = entries.length - 1; index >= 0; index--) {
+        if (entries[index].from <= from) return entries[index].type;
+      }
+    }
+  }
+
+  function moduleReceiver(member, code) {
+    let receiver = member.firstChild;
+    while (receiver?.name === 'MemberExpression' && receiver.lastChild?.name === 'PropertyName') {
+      receiver = receiver.firstChild;
+    }
+    return receiver?.name === 'VariableName' ? code.slice(receiver.from, receiver.to) : '';
+  }
+
   function analyze(code, parser, check = true) {
     const tree = parser.parse(code);
     const errors = check ? grammarErrors(tree) : [];
@@ -85,8 +136,16 @@
     const syntax = [];
     const hidden = [];
     const declarations = new Set();
+    let scope = { bindings: new Map(), parent: null };
     tree.iterate({ enter(ref) {
       const node = ref.node;
+      if (bindingScopes.has(ref.name)) {
+        scope = {
+          bindings: new Map(),
+          parent: scope,
+        };
+      }
+      if (ref.name === 'ImportStatement') registerPythonImports(node, scope, code);
       if (ref.name === 'String' || ref.name === 'FormatString' || ref.name === 'Comment') {
         hidden.push({ from: ref.from, to: ref.to, format: ref.name === 'FormatString' });
         syntax.push({ from: ref.from, to: ref.to, text: '', pythonText: true, format: ref.name === 'FormatString', colorOnly: true });
@@ -127,9 +186,29 @@
       const definition = structural === 'FunctionDefinition' && /^\s*(?:async\s+)?def\s*$/u.test(previous);
       const callee = structural === 'CallExpression' && parent.firstChild?.from === ref.from
         || structural === 'MemberExpression' && ref.name === 'PropertyName' && parent.parent?.name === 'CallExpression' && parent.parent.firstChild?.from === parent.from;
-      if (declared) declarations.add(text.normalize('NFKC'));
-      words.push({ from: ref.from, to: ref.to, text, imported, declared, functionName: definition || callee, property: ref.name === 'PropertyName', fixed: ref.name === 'VariableName' && builtins.has(text) });
+      const property = ref.name === 'PropertyName';
+      const declarationScope = ['ClassDefinition', 'FunctionDefinition'].includes(structural) && declared ? scope.parent : scope;
+      if (declared) {
+        declarations.add(text.normalize('NFKC'));
+        if (!imported && !property) bindPythonName(declarationScope, text, ref.from, 'local');
+      }
+      const receiver = property && structural === 'MemberExpression' ? moduleReceiver(parent, code) : '';
+      words.push({
+        from: ref.from, to: ref.to, text, imported, declared, functionName: definition || callee,
+        property, receiver, scope, fixed: !property && builtins.has(text),
+      });
+    }, leave(ref) {
+      if (bindingScopes.has(ref.name)) scope = scope.parent;
     } });
+    for (const word of words) {
+      if (!word.imported && !word.declared) {
+        const binding = word.receiver ? pythonBinding(word.scope, word.receiver, word.from)
+          : !word.property && pythonBinding(word.scope, word.text, word.from);
+        word.importReference = word.property ? binding === 'module' : binding === 'module' || binding === 'import';
+      }
+      delete word.scope;
+      delete word.receiver;
+    }
     const ranges = new Map(words.map(word => [word.from, word]));
     syntax.sort((left, right) => left.from - right.from);
     const derived = [...words, ...syntax];
@@ -174,7 +253,7 @@
       const guesses = new Map();
       const callable = new Set(['print', 'input', 'range', 'len', 'list', 'dict', 'str', 'int', ...declarations]);
       for (const word of words) {
-        if (word.fixed || word.declared || word.imported || word.property || declarations.has(word.text.normalize('NFKC'))) continue;
+        if (word.fixed || word.declared || word.imported || word.importReference || word.property || declarations.has(word.text.normalize('NFKC'))) continue;
         const lineStart = code.lastIndexOf('\n', word.from - 1) + 1;
         if (diagnosedLines.has(lineStart) || /^\s*(?:from|import)\b/u.test(code.slice(lineStart, word.from))) continue;
         const call = word.functionName;
@@ -214,6 +293,7 @@
     if (word.pythonText) return 'python-текст';
     if (word.syntax) return 'py';
     if (word.imported) return 'цвет-кода-import';
+    if (word.importReference) return word.functionName ? 'цвет-кода-function' : 'цвет-кода-import';
     if (word.fixed && !declarations.has(word.text.normalize('NFKC'))) return 'py';
     if (word.functionName) return 'цвет-кода-function';
     return 'own';
